@@ -22,7 +22,7 @@ The same citation is in `index.html` and `CITATION.cff`. If the address changes,
 | To change | Open |
 | --- | --- |
 | Title, intro, footer links, citation | `index.html` |
-| Text beside the diagram, option hints, analogies | `js/text.js` |
+| Text beside the diagram, option hints, analogies, "In more detail" openings | `js/text.js` |
 | Text in the pop-ups | `js/modules.js` |
 | Papers | `js/papers.js` |
 | Colors | the variables at the top of `css/page.css` |

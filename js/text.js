@@ -139,24 +139,54 @@ const ACTIVATION_TITLES = {
 };
 
 const mlpText = () =>
-  `<b>The MLP.</b> Learned tables of weights with an activation in between. The way in changes the row from 8 numbers to ${state.nets == "moe" ? "6 inside each expert here. Real experts are often narrower than the row too: in DeepSeek-V3 they go from 7,168 numbers to 2,048" : "12 here, and to 4 times as many in GPT-2"}. The way out brings it back to 8. Every word goes through the same tables, on its own. ${state.ffn == "swiglu" ? "Multiplying by a gate is what makes the extra layer worth having: without the gate, the tables would collapse into a single one." : "The activation is what makes the extra layer worth having: without it, the tables would collapse into a single one."}</p><p><b>${ACTIVATION_TITLES[state.nets == "moe" ? "moe" : state.ffn]}.</b> `;
+  `<b>Why it needs ${state.ffn == "swiglu" ? "a gate" : "an activation"}.</b> Without one, going wide and back would be no better than a single learned table. ${
+    state.ffn == "swiglu"
+      ? "The gate lets each neuron react to some words and stay quiet for others."
+      : "Bending each number lets a neuron react to some words and stay quiet for others."
+  }</p><p><b>${ACTIVATION_TITLES[state.nets == "moe" ? "moe" : state.ffn]}.</b> `;
+
+/* why each step exists: the first paragraph under "In more detail", before the specifics of the chosen option */
+const STEP_BIG_PICTURE = {
+  tokens: () =>
+    "A list of every whole word would never end, and single letters would make every text very long. Tokens are the compromise: common words stay whole, and rare ones are built from pieces.",
+  embedding: () =>
+    "An ID is only a label: word 5 is not “close to” word 6 in any useful way. A list of numbers is something the model can compare and adjust. Every later step works in this same space.",
+  position: () =>
+    "Attention compares what words mean, not where they are. Without some sign of order, “the dog bit the man” and “the man bit the dog” would look almost the same to it.",
+  norm: () =>
+    "A real model edits these rows dozens of times. If each edit made the numbers a little bigger, that would snowball. A norm resets the scale every time.",
+  attention: () =>
+    "A word on its own says little: “it” could be anything. Attention is how a row picks up context, so “it” can come to stand for the animal in this sentence.",
+  residual: () =>
+    "If every step rewrote the row from scratch, the original word would soon be lost. Adding keeps what is there and layers changes on top.",
+  "feed-forward": () =>
+    state.nets == "moe"
+      ? "A row packs many ideas into few numbers, and working on them takes room. Experts find that room by keeping many small networks and opening only the few that suit each word."
+      : "A row packs many ideas into few numbers. The MLP spreads it into a bigger space, where there is room to pull those ideas apart and combine them in new ways. Then it squeezes the result back to the size the next step expects. Here that is 8 numbers to 12 and back. GPT-2 goes 4 times as wide.",
+  "output-head": () =>
+    "So far everything happened inside a space of 8 numbers. This step translates the result back into words, by asking for each word in the vocabulary: how well does this row match you?",
+  softmax: () =>
+    "The model never outputs a word directly, only a score for each one. To pick a word, those scores have to become chances: none below zero, all adding up to 100%.",
+  looping: () =>
+    "Hard questions can take more steps of work. Usually that means more blocks, and more weights to store. A loop gets the extra steps by using the same blocks again.",
+};
 
 /* everyday comparisons; [text] or [text, [[model word, everyday word], ...], where it stops working] */
 const ANALOGIES = {
   tokens: [
-    "Like barcodes in a store. The register does not read “apple”, it scans a number and looks that up.",
+    "Think of barcodes in a store. The register does not read “apple”, it scans a number and looks that up.",
   ],
   embedding: [
-    "Like coordinates on a map. A city’s name says nothing about where it is, but its coordinates do. Here, words used in similar ways end up near each other. A map needs 2 numbers, this toy uses 8, and Llama 3 8B uses 4,096.",
+    "Words get coordinates here, the way cities do on a map. A city’s name says nothing about where it is, but its coordinates do. Words used in similar ways end up near each other. A map needs 2 numbers, this toy uses 8, and Llama 3 8B uses 4,096.",
   ],
   position: [
-    "Like seat numbers printed on tickets. The ticket still says who you are, and now also where you sit.",
+    "Picture a plane ticket with a seat number printed on it. It still says who you are, and now also where you sit.",
   ],
   norm: [
-    "Like evening out the volume between songs. The tune stays the same, but nothing is too loud or too quiet for the next step.",
+    "A music app does this when it evens out the volume between songs. The tune stays the same, but nothing is too loud or too quiet for the next step.",
   ],
   attention: [
-    "Like using a search engine.",
+    "Attention works a lot like a search engine.",
     [
       ["Query", "what you type in the search box"],
       ["Key", "the title of each page, checked against your search"],
@@ -166,7 +196,7 @@ const ANALOGIES = {
     "One difference: it does not open just the best page. It takes a little from every page it is allowed to see, and more from better matches.",
   ],
   looping: [
-    "Like proofreading. The same reader goes through the text again, starting from the original page each time, with notes from the last read.",
+    "Imagine proofreading a page several times. The same reader goes through the text again, starting from the original page each time, with notes from the last read.",
     [
       ["Same weights", "the same reader"],
       ["Starting rows", "the original page"],
@@ -175,12 +205,12 @@ const ANALOGIES = {
     ],
   ],
   residual: [
-    "Like suggested changes in a shared document. The draft stays, and each step only adds its edits on top.",
+    "In a shared document, suggested changes do not erase the draft. It stays, and each step only adds its edits on top.",
   ],
-  relu: ["Like a one-way valve. Positive numbers flow through, negative ones are stopped."],
-  gelu: ["Like a one-way valve that closes softly, so a little can still leak back."],
+  relu: ["Picture a one-way valve. Positive numbers flow through, negative ones are stopped."],
+  gelu: ["Picture a one-way valve that closes softly, so a little can still leak back."],
   swiglu: [
-    "Like a mixing board.",
+    "Imagine a mixing board.",
     [
       ["Value", "the sound on each channel"],
       ["Gate", "the slider that sets how much of it you hear"],
@@ -188,7 +218,7 @@ const ANALOGIES = {
     "The model learns both: what to play, and when to turn it up.",
   ],
   moe: [
-    "Like the front desk at a hospital. The receptionist looks at each patient and sends them to two of the specialists. Nobody has to see every doctor. Unlike doctors, the experts are not given subjects. The model works out the split during training.",
+    "At a hospital’s front desk, the receptionist looks at each patient and sends them to two of the specialists. Nobody has to see every doctor. Unlike doctors, the experts are not given subjects. The model works out the split during training.",
     [
       ["Router", "the receptionist"],
       ["Expert", "a specialist"],
@@ -196,12 +226,12 @@ const ANALOGIES = {
     ],
   ],
   "output-head": [
-    "Like checking which city you are heading for. After all the edits, the row for the last word has moved somewhere new. Which known word points the same way?",
+    "Go back to the map from the embedding step. After all the edits, the row for the last word has moved somewhere new. Which known word lies in the same direction?",
   ],
   softmax: [
-    "Like cutting a pie by score. The higher the score, the bigger the slice, and a small lead earns a much bigger one. All the slices together make 100%.",
+    "Cut a pie by score. The higher the score, the bigger the slice, and a small lead earns a much bigger one. All the slices together make 100%.",
   ],
   sampling: [
-    "Like a raffle. If a word has a 90% chance, it holds 90 of the 100 tickets. It usually wins, but not always.",
+    "It is a raffle. If a word has a 90% chance, it holds 90 of the 100 tickets. It usually wins, but not always.",
   ],
 };

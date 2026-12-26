@@ -155,7 +155,8 @@ function drawStage(move) {
   const deep =
     s.off || id == "sampling"
       ? ""
-      : (id == "attention" && state.attn != "mha"
+      : `${STEP_BIG_PICTURE[id]()}</p><p>` +
+        (id == "attention" && state.attn != "mha"
           ? "Each token compares its query with the keys of earlier tokens and mixes in their values. "
           : id == "feed-forward"
             ? mlpText()
@@ -280,10 +281,23 @@ function drawStage(move) {
   pinStage();
 }
 
+/* the MLP as spreadsheet formulas, with the toy's real weights for the first neuron */
+const mlpAnalogy = () => {
+  const experts = state.nets == "moe";
+  const gated = state.ffn == "swiglu";
+  const w = experts ? weights[gated ? "a0" : "b0"] : weights.A;
+  const amount = (i) => Math.abs(w.d[i * w.c]).toFixed(1);
+  const sign = (i) => (w.d[i * w.c] < 0 ? "−" : "+");
+  const sum = `${sign(0) == "−" ? "−" : ""}${amount(0)} × 1st number ${sign(1)} ${amount(1)} × 2nd number ${sign(2)} …`;
+  return `<p>Think of a spreadsheet, with this word’s 8 numbers in one row. ${experts ? "Each expert" : "The MLP"} adds ${experts ? 6 : 12} new columns, called neurons. Each one is a formula that mixes all 8 numbers, and the amounts are learned:</p>
+    <p class="formula">${gated ? `gate × (${sum})` : `${OPTION_NAMES[state.ffn]}(${sum})`}</p>
+    <p>${gated ? "The gate is a second learned formula, which turns the result up or down." : `${OPTION_NAMES[state.ffn]} is a fixed rule for each result. It is not learned.`} A last set of formulas mixes the new columns back into 8 numbers.</p>`;
+};
+
 const analogyHtml = (id) => {
   const ff = id == "feed-forward";
   const l = ANALOGIES[ff ? (state.nets == "moe" ? "moe" : state.ffn) : id];
-  return `<div class="like">${ff ? `<h3>The network: an MLP</h3><p>Like a team of inspectors. Each inspector is a neuron: it checks the whole row for a different pattern and reports how strongly it shows up. The activation decides which reports count, and the rest is combined into one edit.</p><h3>${ACTIVATION_TITLES[state.nets == "moe" ? "moe" : state.ffn]}</h3>` : ""}<p>${l[0]}</p>${l[1] ? `<dl>${l[1].map((q) => `<dt>${q[0]}</dt><dd>${q[1]}</dd>`).join("")}</dl>` : ""}${l[2] ? `<p>${l[2]}</p>` : ""}</div>`;
+  return `<div class="like">${ff ? `<h3>The network: an MLP</h3>${mlpAnalogy()}<h3>${ACTIVATION_TITLES[state.nets == "moe" ? "moe" : state.ffn]}</h3>` : ""}<p>${l[0]}</p>${l[1] ? `<dl>${l[1].map((q) => `<dt>${q[0]}</dt><dd>${q[1]}</dd>`).join("")}</dl>` : ""}${l[2] ? `<p>${l[2]}</p>` : ""}</div>`;
 };
 
 const paperLink = (p) =>
@@ -799,8 +813,8 @@ const STEP_ANIMATIONS = {
       panel,
       [
         `Spread the 8 numbers for “${me}” over 12 neurons. Each neuron adds them up with its own weights.`,
-        `${nm} ${state.ffn == "relu" ? `sets every negative neuron to zero. ${off} of 12 are now off.` : `shrinks the negative neurons to nearly nothing. ${off} of 12 now come out within 0.12 of zero.`}`,
-        "Mix the neurons that are still on back down to 8 numbers. That is the edit.",
+        `${nm} ${state.ffn == "relu" ? `sets every negative neuron to zero. ${off} of 12 are now zero.` : `shrinks the negative neurons to nearly nothing. ${off} of 12 now come out within 0.12 of zero.`}`,
+        "Mix the 12 neurons back down to 8 numbers. Neurons at zero add nothing. That is the edit.",
       ],
       (k) => {
         L(k);
@@ -1022,10 +1036,18 @@ function drawActivationCurve(h, v, a, f, me, where = "the MLP") {
   const R = Math.max(3, ...v.map(Math.abs));
   const X = (x) => 200 + (x / R) * 185;
   const Y = (y) => 150 - (y / R) * 130;
+  const every = R > 12 ? 5 : R > 5 ? 2 : 1;
+  const ticks = [];
+  for (let n = every; n < R * 0.98; n += every) {
+    ticks.push(n);
+  }
+  const tickText = (x, y, anchor, n) =>
+    `<text x="${x}" y="${y}" text-anchor="${anchor}" style="font-size:13px">${formatSigned(n)}</text>`;
+  const axes = `<path d="M8 150H392M200 12V156${ticks.map((n) => `M${X(n)} 146v8M${X(-n)} 146v8M196 ${Y(n)}h8`).join("")}" stroke="var(--ink)" stroke-opacity=".35" stroke-width="2"/>${[0, ...ticks].map((n) => tickText(X(n), 184, "middle", n) + (n ? tickText(X(-n), 184, "middle", -n) + tickText(190, Y(n) + 5, "end", n) : "")).join("")}`;
   addHtml(p, `<h3>Inside ${where}: the ${nm} activation</h3>`);
   addHtml(
     p,
-    `<svg viewBox="0 0 400 186" role="img" aria-label="The ${nm} curve with ${v.length} numbers on it"><path d="M8 150H392M200 12V166" stroke="var(--ink)" stroke-opacity=".35" stroke-width="2"/><path d="${Array.from(
+    `<svg viewBox="0 0 400 190" role="img" aria-label="The ${nm} curve with ${v.length} numbers on it">${axes}<path d="${Array.from(
       {
         length: 81,
       },
@@ -1035,11 +1057,11 @@ function drawActivationCurve(h, v, a, f, me, where = "the MLP") {
       },
     ).join(
       "",
-    )}" fill="none" stroke="var(--gate)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>${v.map((x, i) => `<circle cx="${X(x).toFixed(1)}" cy="${Y(a[i]).toFixed(1)}" r="6.5" fill="${x < 0 ? "var(--lo)" : "var(--hi)"}" stroke="var(--ink)" stroke-width="1.5"/>`).join("")}<text x="190" y="22" text-anchor="end">comes out</text><text x="8" y="182">negative in</text><text x="392" y="182" text-anchor="end">positive in</text></svg>`,
+    )}" fill="none" stroke="var(--gate)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>${v.map((x, i) => `<circle cx="${X(x).toFixed(1)}" cy="${Y(a[i]).toFixed(1)}" r="6.5" fill="${x < 0 ? "var(--lo)" : "var(--hi)"}" stroke="var(--ink)" stroke-width="1.5"/>`).join("")}</svg>`,
   );
   addHtml(
     p,
-    `<p style="font-size:15px;margin-top:8px">Each dot is one of the ${v.length} ${f == "silu" ? "gate numbers" : "neurons"} for “${me}”. ${
+    `<p style="font-size:15px;margin-top:8px">Each dot is one of the ${v.length} ${f == "silu" ? "gate numbers" : "neurons"} for “${me}”. Read across for the number going in, and up for what comes out. ${
       {
         relu: "Everything left of the middle is flattened to exactly zero. Everything right of it passes unchanged.",
         gelu: "Large negative numbers come out near zero, small ones dip just below it, and large positive ones pass almost unchanged.",

@@ -198,21 +198,21 @@ const MODULES = {
       relu: [
         "ReLU",
         "ReLU",
-        "The simplest switch. A negative number becomes zero, and a positive one passes through unchanged.",
+        "The simplest rule. A negative number becomes zero, and a positive one passes through unchanged.",
         "W₂ · max(0, W₁x)",
         ["aiayn", "kv"],
       ],
       gelu: [
         "GELU",
         "GELU",
-        "Like ReLU with a soft corner. Small negative inputs still pass a little signal and gradient, so neurons are less likely to get stuck off.",
+        "A smooth version of ReLU, the rule that turns every negative number into zero. Under ReLU, a neuron that is always negative outputs only zeros, so training gets no hint about how to fix it and it stays useless. GELU lets a little through, which gives training something to work with.",
         "W₂ · GELU(W₁x)",
         ["gelu", "kv"],
       ],
       swiglu: [
         "SwiGLU",
         "SwiGLU",
-        "Multiply the row by two learned tables: one makes values, the other makes a gate that decides how much of each value gets through. The network learns what to compute and when to use it. The activation is SiLU, a smooth curve much like GELU, and it is applied only to the gate.",
+        "Every neuron gets its own volume control. One learned table makes the values, and a second one makes the gates that turn each value up or down. The activation is SiLU, a smooth curve much like GELU, and it is applied only to the gate.",
         "W₂ · (SiLU(W<sub>g</sub>x) ⊙ W<sub>v</sub>x)",
         ["glu"],
       ],
@@ -303,7 +303,7 @@ const MODULES = {
 };
 
 const LOOP_TEXT =
-  "A looped transformer runs the same block several times before it answers. That adds steps of computation while adding almost no weights to store: only the small gates described below. In Inkling 2 Mini, blocks 7 to 18 of 24 run three times, so each token makes 48 block visits with 24 blocks of weights. Every pass starts again from the rows that entered the loop, and passes 2 and 3 also get a message: a summary of what the pass before worked out. A learned gate sets how much of the starting row to forget and how much of the message to let in. The gate starts closed and opens during training.</p><p><b>Simplified here:</b> this toy mixes the message in once per pass, with one learned gate for each of the 8 numbers. The real model does it inside every looped block, separately for queries, keys, values and experts, and its gates depend on the word. Each pass also keeps its own keys and values, so looping costs time and cache memory rather than many more weights. The real model also has short convolutions, which let each word take in the few words just before it outside attention.";
+  "The only extra weights are the small gates described below. In Inkling 2 Mini, blocks 7 to 18 of 24 run three times, so each token makes 48 block visits with 24 blocks of weights. Every pass starts again from the rows that entered the loop, and passes 2 and 3 also get a message: a summary of what the pass before worked out. A learned gate sets how much of the starting row to forget and how much of the message to let in. The gate starts closed and opens during training.</p><p><b>Simplified here:</b> this toy mixes the message in once per pass, with one learned gate for each of the 8 numbers. The real model does it inside every looped block, separately for queries, keys, values and experts, and its gates depend on the word. Each pass also keeps its own keys and values, so looping costs time and cache memory rather than many more weights. The real model also has short convolutions, which let each word take in the few words just before it outside attention.";
 
 MODULES.looping = {
   n: "Loop",
@@ -325,7 +325,7 @@ MODULES.looping = {
 const EXPERTS_TEXT = [
   "MoE",
   "Mixture of experts",
-  "Keep many feed-forward networks, each with its own activation inside, and let a small router send each token to only a few. The model can store far more parameters while each token pays for just the experts it visits.",
+  "Keep many feed-forward networks, each with its own activation inside, and let a small router send each token to only a few. The model can store far more, while each token pays only for the experts it visits. Real experts are often narrower than the row: 2,048 numbers for a row of 7,168 in DeepSeek-V3.",
   "Σ p<sub>e</sub> · expert<sub>e</sub>(x), over the top experts",
   ["moe", "sw", "mix"],
 ];
