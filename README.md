@@ -4,11 +4,24 @@ An interactive explainer that sends one short sentence through a tiny, working t
 
 No build step and no dependencies: open `index.html` in a browser.
 
+## Cite
+
+```bibtex
+@misc{ramshetty2026whatmakesanllm,
+  author = {Ramshetty, Shivaen},
+  title  = {{What makes an LLM?} An interactive explainer},
+  year   = {2026},
+  url    = {https://sramshetty.github.io/what-makes-an-llm/}
+}
+```
+
+The same citation is in `index.html` and `CITATION.cff`. If the address changes, update all three.
+
 ## Where to edit
 
 | To change | Open |
 | --- | --- |
-| Title, intro, footer links | `index.html` |
+| Title, intro, footer links, citation | `index.html` |
 | Text beside the diagram, option hints, analogies | `js/text.js` |
 | Text in the pop-ups | `js/modules.js` |
 | Papers | `js/papers.js` |

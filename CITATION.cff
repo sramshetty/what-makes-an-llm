@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: If you use this explainer, please cite it as below.
+type: software
+title: "What makes an LLM? An interactive explainer"
+authors:
+  - family-names: Ramshetty
+    given-names: Shivaen
+date-released: "2026-12-25"
+url: "https://sramshetty.github.io/what-makes-an-llm/"
+repository-code: "https://github.com/sramshetty/what-makes-an-llm"

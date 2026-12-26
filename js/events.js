@@ -127,6 +127,9 @@ document.addEventListener("click", (e) => {
       preventScroll: true,
     });
   }
+  if (b.id == "copy-bibtex") {
+    copyText(b, $("bibtex"));
+  }
   if (b.id == "exp") {
     openExport(b);
   }

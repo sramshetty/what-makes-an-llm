@@ -60,6 +60,17 @@ function addChips(p, arr, on, fn) {
   return e;
 }
 
+/* copy an element's text; if the browser refuses, select it instead */
+async function copyText(button, element) {
+  try {
+    await navigator.clipboard.writeText(element.textContent);
+    button.textContent = "Copied";
+  } catch {
+    getSelection().selectAllChildren(element);
+    button.textContent = "Selected, press copy";
+  }
+}
+
 /* step player: play button + scrubber + caption */
 const PLAY_ICON = '<path d="M8 5l11 7-11 7z"/>';
 const PAUSE_ICON = '<path d="M8 5v14M16 5v14" stroke-width="4"/>';

@@ -100,15 +100,7 @@ function openExport(from) {
   $("stage").querySelector("code").textContent = t;
   $("txt").innerHTML =
     '<p>Your design as one file that runs with PyTorch 2.4 or newer. It starts untrained, at laptop size, and builds the pieces you chose. Steps you removed are put back.</p><button class="btn use" id="copy">Copy code</button>';
-  $("copy").onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(t);
-      $("copy").textContent = "Copied";
-    } catch {
-      getSelection().selectAllChildren($("stage").querySelector("code"));
-      $("copy").textContent = "Selected, press copy";
-    }
-  };
+  $("copy").onclick = () => copyText($("copy"), $("stage").querySelector("code"));
   showDialog(from);
 }
 
