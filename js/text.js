@@ -186,7 +186,7 @@ const ANALOGIES = {
     "A music app does this when it evens out the volume between songs. The tune stays the same, but nothing is too loud or too quiet for the next step.",
   ],
   attention: [
-    "Attention works a lot like a search engine.",
+    "Attention was conceptualized after search.",
     [
       ["Query", "what you type in the search box"],
       ["Key", "the title of each page, checked against your search"],
