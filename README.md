@@ -11,7 +11,7 @@ No build step and no dependencies: open `index.html` in a browser.
   author = {{Shivaen R.}},
   title  = {{What makes an LLM?} An interactive explainer},
   year   = {2026},
-  month  = dec,
+  month  = {December},
   url    = {https://sramshetty.github.io/what-makes-an-llm/}
 }
 ```
