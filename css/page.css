@@ -1,0 +1,165 @@
+@font-face {
+  font-family: Fredoka;
+  src: url(../fonts/fredoka.woff2) format("woff2");
+  font-weight: 300 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Nunito Sans";
+  src: url(../fonts/nunito-sans.woff2) format("woff2");
+  font-weight: 200 1000;
+  font-display: swap;
+}
+/* One pastel palette in both themes, on purpose. on = text on ink; hi, lo = above and below zero; ok = good; w1-w7 = word colours. */
+:root,
+:root[data-theme] {
+  color-scheme: light;
+  --bg: #fdeaf1;
+  --ink: #35244f;
+  --soft: #6a5a83;
+  --panel: #ffffff;
+  --line: #ecd3e0;
+  --loop: #6f5fd0;
+  --tok: #ffd978;
+  --emb: #ffc199;
+  --pos: #9de3c6;
+  --norm: #cbbeff;
+  --attn: #ffa8c7;
+  --again: #e6b8f3;
+  --ffn: #98d1ff;
+  --out: #cfe88a;
+  --add: #f3e6ee;
+  --addh: #f1d3e2;
+  --hi: #ff6f9f;
+  --lo: #62aeee;
+  --ok: #a8cf45;
+  --gate: #58bd8f;
+  --gold: #f0b93c;
+  --idle: #d9cfe6;
+  --bad: #ffb9b0;
+  --link: #5140b8;
+  --hit: #c22a63;
+  --w1: #ffe39a;
+  --w2: #ffc6d9;
+  --w3: #bfe3ff;
+  --w4: #c4efd9;
+  --w5: #ddd3ff;
+  --w6: #ffd3b5;
+  --w7: #e0f0ae;
+  --on: #ffffff;
+  --edge: #35244f;
+  --code: #35244f;
+}
+:root {
+  --spring: cubic-bezier(0.34, 1.5, 0.5, 1);
+  --ease: cubic-bezier(0.3, 0.8, 0.3, 1);
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+html {
+  scroll-padding-top: 20px;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    16px/1.55 "Nunito Sans",
+    system-ui,
+    sans-serif;
+  overflow-x: clip;
+}
+h1,
+h2,
+h3,
+.f,
+button,
+select {
+  font-family: Fredoka, "Nunito Sans", system-ui, sans-serif;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1,
+h2,
+h3 {
+  font-weight: 600;
+  line-height: 1.1;
+}
+button,
+select,
+input {
+  font-size: 16px;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+  border: 0;
+  background: none;
+  padding: 0;
+}
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+a {
+  color: var(--link);
+}
+.wrap {
+  max-width: 1160px;
+  margin: auto;
+  padding-inline: max(16px, 3vw);
+}
+.btn {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 14px;
+  background: var(--ink);
+  color: var(--on);
+  font-weight: 500;
+  transition: transform 0.2s var(--spring);
+}
+.btn:active {
+  transform: scale(0.95);
+}
+.btn.lite {
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--line);
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+footer {
+  padding-block: 28px 48px;
+  border-top: 2px solid var(--line);
+}
+footer h2 {
+  font-size: 22px;
+  margin-bottom: 12px;
+}
+footer div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 12px clamp(16px, 3vw, 40px);
+}
+footer a {
+  font:
+    600 17px/1.4 Fredoka,
+    sans-serif;
+}
+footer p {
+  font-size: 16px;
+  color: var(--soft);
+  max-width: 52ch;
+}

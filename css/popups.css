@@ -1,0 +1,317 @@
+dialog {
+  border: 0;
+  padding: 0;
+  width: min(1080px, 100vw - 32px);
+  max-width: none;
+  max-height: min(92dvh, 880px);
+  border-radius: 24px;
+  background: var(--panel);
+  color: inherit;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  background: rgb(20 12 32/0.5);
+}
+dialog > .hd {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--c);
+  padding: 16px 18px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.hd h2 {
+  font-size: clamp(24px, 4vw, 32px);
+}
+.hd div {
+  display: flex;
+  gap: 6px;
+}
+.ic {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--panel) 55%, transparent);
+  display: grid;
+  place-items: center;
+}
+.ic svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 14px 18px 0;
+}
+.tabs button {
+  min-height: 44px;
+  padding: 0 15px;
+  border-radius: 12px;
+  font-weight: 500;
+  background: color-mix(in srgb, var(--c) 22%, var(--panel));
+}
+.tabs button[aria-pressed="true"] {
+  background: var(--c);
+  box-shadow:
+    inset 0 0 0 2px var(--ink),
+    inset 0 -3px 0 color-mix(in srgb, var(--c) 82%, var(--edge));
+}
+.cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 22px;
+  padding: 14px 18px 22px;
+  align-items: start;
+}
+.stage {
+  background: color-mix(in srgb, var(--c) 20%, var(--panel));
+  border-radius: 18px;
+  padding: 18px;
+}
+.txt {
+  display: grid;
+  gap: 12px;
+}
+.txt h3 {
+  font-size: 20px;
+}
+.txt .eq {
+  font:
+    500 16px/1.6 Fredoka,
+    sans-serif;
+  background: color-mix(in srgb, var(--c) 20%, var(--panel));
+  border-radius: 12px;
+  padding: 10px 14px;
+  overflow-x: auto;
+}
+.txt ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 2px;
+}
+.txt li a {
+  display: block;
+  padding: 5px 0;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.txt li span {
+  color: var(--soft);
+}
+.use {
+  justify-self: start;
+}
+.use[disabled] {
+  background: color-mix(in srgb, var(--c) 45%, var(--panel));
+  color: var(--ink);
+  cursor: default;
+}
+.play {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 6px 12px;
+  align-items: center;
+  margin-top: 16px;
+}
+.play p {
+  grid-column: 1/-1;
+  min-height: 3.1em;
+  font-size: 16px;
+}
+.play .ic {
+  background: var(--ink);
+  color: var(--on);
+}
+.play .ic svg {
+  fill: currentColor;
+  stroke-width: 1.5;
+}
+input[type="range"] {
+  accent-color: var(--ink);
+  width: 100%;
+  height: 32px;
+  margin: 0;
+}
+.ctl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 3.6em;
+  gap: 4px 12px;
+  align-items: center;
+  margin-top: 8px;
+  font-size: 15px;
+}
+.ctl output {
+  text-align: right;
+  font:
+    600 16px Fredoka,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.view {
+  min-height: 230px;
+}
+.hint {
+  font-size: 14px;
+  color: var(--soft);
+}
+.toks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tk {
+  background: var(--panel);
+  border-radius: 9px;
+  padding: 4px 10px;
+  font:
+    500 16px/1.5 Fredoka,
+    sans-serif;
+  min-height: 34px;
+}
+button.tk {
+  min-height: 44px;
+}
+.tk[aria-pressed="true"] {
+  background: var(--c);
+}
+.vec {
+  display: flex;
+  gap: 3px;
+}
+.vec i {
+  flex: 1;
+  height: 24px;
+  border-radius: 6px;
+  transition:
+    background 0.5s,
+    transform 0.5s var(--ease),
+    opacity 0.5s;
+}
+.row {
+  display: grid;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 5px;
+  font-size: 15px;
+}
+.big {
+  font:
+    600 34px/1 Fredoka,
+    sans-serif;
+}
+.hb {
+  height: 22px;
+  border-radius: 7px;
+  background: var(--c);
+  transition:
+    width 0.6s var(--ease),
+    background 0.4s,
+    opacity 0.4s;
+}
+svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+svg text {
+  font:
+    500 14px Fredoka,
+    sans-serif;
+  fill: var(--ink);
+}
+.mx {
+  display: grid;
+  gap: 4px;
+}
+.mx > * {
+  display: grid;
+  place-items: center;
+  font:
+    500 clamp(13px, 2vw, 16px)/1 Fredoka,
+    sans-serif;
+}
+.mx .c {
+  aspect-ratio: 1.5;
+  border-radius: 8px;
+  transition:
+    background 0.5s,
+    opacity 0.4s,
+    color 0.3s;
+}
+@media (max-width: 760px) {
+  .cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 560px) {
+  dialog {
+    width: 100vw;
+    max-height: 94dvh;
+    margin-bottom: 0;
+    border-radius: 22px 22px 0 0;
+  }
+  .stage {
+    padding: 14px;
+  }
+}
+.cols.one {
+  grid-template-columns: minmax(0, 1fr);
+}
+.use[aria-disabled="true"] {
+  background: color-mix(in srgb, var(--c) 45%, var(--panel));
+  color: var(--ink);
+  cursor: default;
+}
+#st[aria-busy="true"] .how,
+#st[aria-busy="true"] .gs {
+  opacity: 0.45;
+}
+.how,
+.gs {
+  transition: opacity 0.2s;
+}
+@media (max-width: 560px) {
+  .how {
+    margin-inline: -8px;
+    padding: 12px 8px;
+  }
+  .how svg text,
+  #stage svg text {
+    font-size: 17px !important;
+    letter-spacing: -0.03em;
+  }
+  .sent {
+    min-height: 104px !important;
+  }
+  .mxr {
+    min-height: 62px;
+  }
+}
+@media (pointer: coarse) {
+  .lab button,
+  .gs .g i {
+    height: 32px;
+  }
+  .lab button {
+    line-height: 32px;
+  }
+}
+@media print {
+  * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

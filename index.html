@@ -1,836 +1,115 @@
-<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>What makes an LLM?</title>
-<meta name="description" content="Follow one sentence through a tiny, working language model. Swap its parts, remove steps, and see how the next word changes.">
-<meta property="og:type" content="website"><meta property="og:title" content="What makes an LLM?"><meta property="og:description" content="Follow one sentence through a tiny, working language model. Swap its parts and see how the next word changes."><meta name="twitter:card" content="summary">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23fdeaf1'/%3E%3Crect x='6' y='5' width='20' height='6' rx='2' fill='%23cbbeff'/%3E%3Crect x='6' y='13' width='20' height='6' rx='2' fill='%23ff8fb5'/%3E%3Crect x='6' y='21' width='20' height='6' rx='2' fill='%2398d1ff'/%3E%3C/svg%3E">
-<link rel="preload" href="fonts/fredoka.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/nunito-sans.woff2" as="font" type="font/woff2" crossorigin>
-<style>
-@font-face{font-family:Fredoka;src:url(fonts/fredoka.woff2) format("woff2");font-weight:300 700;font-display:swap}
-@font-face{font-family:"Nunito Sans";src:url(fonts/nunito-sans.woff2) format("woff2");font-weight:200 1000;font-display:swap}
-/* One pastel palette in both themes, on purpose. on = text on ink; hi, lo = above and below zero; ok = good; w1-w7 = word colours. */
-:root,:root[data-theme]{color-scheme:light;--bg:#fdeaf1;--ink:#35244f;--soft:#6a5a83;--panel:#ffffff;--line:#ecd3e0;--loop:#6f5fd0;--tok:#ffd978;--emb:#ffc199;--pos:#9de3c6;--norm:#cbbeff;--attn:#ffa8c7;--again:#e6b8f3;--ffn:#98d1ff;--out:#cfe88a;--add:#f3e6ee;--addh:#f1d3e2;--hi:#ff6f9f;--lo:#62aeee;--ok:#a8cf45;--gate:#58bd8f;--gold:#f0b93c;--idle:#d9cfe6;--bad:#ffb9b0;--link:#5140b8;--hit:#c22a63;--w1:#ffe39a;--w2:#ffc6d9;--w3:#bfe3ff;--w4:#c4efd9;--w5:#ddd3ff;--w6:#ffd3b5;--w7:#e0f0ae;--on:#ffffff;--edge:#35244f;--code:#35244f}
-:root{--spring:cubic-bezier(.34,1.5,.5,1);--ease:cubic-bezier(.3,.8,.3,1)}
-*{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:20px}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3,.f,button,select{font-family:Fredoka,"Nunito Sans",system-ui,sans-serif}
-h1,h2,h3,p{margin:0}h1,h2,h3{font-weight:600;line-height:1.1}
-button,select,input{font-size:16px;color:inherit}button{cursor:pointer;border:0;background:none;padding:0}
-:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-a{color:var(--link)}
-.wrap{max-width:1160px;margin:auto;padding-inline:max(16px,3vw)}
-.btn{min-height:44px;padding:0 18px;border-radius:14px;background:var(--ink);color:var(--on);font-weight:500;transition:transform .2s var(--spring)}
-.btn:active{transform:scale(.95)}.btn.lite{background:var(--panel);color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-footer{padding-block:28px 48px;border-top:2px solid var(--line)}footer h2{font-size:22px;margin-bottom:12px}footer div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px clamp(16px,3vw,40px)}footer a{font:600 17px/1.4 Fredoka,sans-serif}footer p{font-size:16px;color:var(--soft);max-width:52ch}
-</style></head><body>
-<style>
-.seg{display:inline-flex;background:var(--panel);border-radius:14px;padding:4px;gap:2px;max-width:100%}
-.seg button{min-height:44px;padding:0 14px;border-radius:11px;font-weight:500;font-size:15px;line-height:1.15;transition:background .2s}
-.seg button[aria-pressed=true]{background:var(--ink);color:var(--on)}
-header{padding-block:22px 16px;display:grid;gap:16px}
-.r1{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between}
-h1{font-size:clamp(30px,4vw,40px)}.sub{margin-top:6px;color:var(--soft);max-width:64ch}.r1>div:first-child{flex:1 1 320px}
-.prompt{background:var(--panel);border-radius:22px;padding:14px 20px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font:500 clamp(20px,2.7vw,28px)/1.3 Fredoka,sans-serif}
-.prompt .seg{background:color-mix(in srgb,var(--tok) 35%,var(--panel))}.prompt .seg button{font:500 clamp(18px,2.4vw,24px)/1 Fredoka,sans-serif;padding:0 12px}.prompt .seg [aria-pressed=true]{background:var(--tok);color:var(--ink);box-shadow:inset 0 -3px 0 color-mix(in srgb,var(--tok) 82%,var(--edge))}
-#ans{background:var(--out);border-radius:12px;padding:4px 14px;min-width:4.6em;text-align:center;transition:background .3s}#ans.bad{background:var(--bad)}
-#why{font:400 16px/1.4 "Nunito Sans",sans-serif;color:var(--soft);flex:1 1 210px}
-@media(min-width:701px){#why{display:grid;align-content:center;min-height:4.2em}}
-.mods{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
-#chg{font-size:15px}.ln{min-height:44px;font-weight:500;font-size:15px;text-decoration:underline;text-underline-offset:3px;color:var(--link)}
-</style>
-<div class="wrap"><header>
-<div class="r1"><div><h1>What makes an LLM?</h1><p class="sub">A large language model (LLM) writes by predicting the next token (a word or part of a word), again and again. This is a tiny working one, trained on nine short sentences. Swap its parts and see what changes.</p></div><div class="seg" id="lvl" role="group" aria-label="How much detail"></div></div>
-<div class="prompt"><span>The</span><div class="seg" id="who" role="group" aria-label="Animal"></div><span>sat</span><span>because it was</span><span id="ans" role="status">…</span><span id="why"></span></div>
-<div class="mods"><span class="f" style="font-weight:500">Built like</span><div class="seg" id="base" role="group" aria-label="Starting model"></div><span id="chg"></span></div>
-</header></div>
-<style>
-main{min-height:100vh;display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:clamp(16px,2.6vw,36px);align-items:start;padding-bottom:56px}
-.map{display:grid;gap:12px}.map>.seg{justify-self:start}
-#map svg text{pointer-events:none}#map g[role=button]{cursor:pointer;outline:none}#map g.on .bx{stroke:var(--ink);stroke-width:4}#map g:focus-visible .bx{stroke:var(--loop);stroke-width:6}#map g[role=button]:hover .bx{filter:brightness(1.05)}
-#map g.off{opacity:.45}#map g.off .bx{stroke-dasharray:6 5;stroke:var(--ink);stroke-width:2;fill:var(--on)}
-#st{background:var(--panel);border-radius:24px;overflow:clip;position:sticky}
-#st>.hd{position:sticky;top:0;z-index:4;background:var(--c);padding:12px 14px 12px 18px;display:flex;align-items:center;gap:8px;justify-content:space-between;transition:background .3s}
-#st h2{font-size:26px}#st h2 small{font:500 16px Fredoka,sans-serif;margin-left:6px}
-#st .bd{padding:16px 18px 18px;display:grid;gap:14px}
-#st .bd>p{max-width:66ch}
-.gs{display:flex;gap:8px;align-items:end}.gs .lab{flex:0 0 66px}.gs .op{flex:0 0 18px;text-align:center;font:600 20px Fredoka,sans-serif;align-self:center;padding-top:20px}
-.gs .gw{flex:1 1 0}.gs .sm{flex:.4 1 0}.gs .gw>p{font:500 14px/1.2 Fredoka,sans-serif;margin-bottom:5px}
-.g{display:grid;gap:2px}.g i{height:24px;border-radius:5px;transition:opacity .25s,background .4s}.gs .g i{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 7%,transparent)}.g i:hover{outline:2px solid var(--ink)}
-.lab button{display:block;width:100%;height:24px;margin-bottom:2px;border-radius:6px;font-weight:500;font-size:15px;line-height:24px;text-align:left;padding:0 6px}.lab button[aria-pressed=true]{background:var(--ink);color:var(--on)}
-.dim i:not(.r){opacity:.42}
-#rd{font-size:15px;color:var(--soft);min-height:1.5em}
-.how{background:color-mix(in srgb,var(--c) 18%,var(--panel));border-radius:18px;padding:14px 16px}
-.eqb{display:flex;flex-wrap:wrap;gap:4px 2px;margin-bottom:12px;align-items:start}.eqb span{display:grid;justify-items:center;padding:3px 6px;border-radius:9px;transition:background .3s,color .3s}.eqb b{font:500 clamp(17px,2.2vw,20px)/1.5 Fredoka,sans-serif;white-space:nowrap}.eqb small{font-size:13px;line-height:1.2;color:var(--soft)}.eqb .lit{background:var(--ink);color:var(--on)}.eqb .lit small{color:var(--on)}
-.nb{display:grid;grid-template-columns:86px minmax(0,1fr);gap:4px 10px;align-items:center;font-size:15px;line-height:1.25}
-.bars{display:flex;gap:4px;height:58px;position:relative}.bars::before{content:"";position:absolute;left:0;right:0;top:50%;height:2px;background:var(--ink);opacity:.35}.bars i{flex:1;position:relative;transition:opacity .35s}.bars i b{position:absolute;left:0;right:0;border-radius:4px;transition:top .5s var(--ease),height .5s var(--ease),background .3s}.bars i.f{background:color-mix(in srgb,var(--ink) 10%,transparent);border-radius:6px}
-.wb{display:grid;grid-template-columns:70px minmax(0,1fr) 52px;gap:4px 10px;align-items:center;font-size:15px}.wb div{height:20px;background:var(--panel);border-radius:6px;overflow:hidden}.wb div b{display:block;height:100%;border-radius:6px;background:var(--ok);transition:width .5s var(--ease),background .3s}.wb span:nth-child(3n){font-weight:600;font-variant-numeric:tabular-nums}
-.sheets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.sheets button{padding:6px 4px 4px;font-size:15px;font-weight:500;border-radius:12px 12px 0 0;position:relative}.sheets .g{transform:perspective(420px) rotateY(-32deg) rotateX(8deg);transition:transform .4s var(--spring);margin:0 auto 5px;max-width:84px;box-shadow:5px 5px 0 color-mix(in srgb,var(--ink) 12%,transparent);background:var(--panel);padding:3px;border-radius:6px;gap:1px}.sheets .g i{height:auto;aspect-ratio:1.15;border-radius:2px;outline:0!important}.sheets [aria-pressed=true]{background:var(--panel)}.sheets [aria-pressed=true] .g{transform:none}
-.mem{display:flex;gap:3px;align-items:center;flex-wrap:wrap;font-size:15px;margin:2px 0 14px}.mem i{width:13px;height:18px;border-radius:4px;background:var(--panel)}.mem i.f{background:var(--tok);box-shadow:inset 0 -3px 0 color-mix(in srgb,var(--tok) 82%,var(--edge))}.mem span{flex:1 1 100%}
-.ar{transition:transform .9s var(--ease)}
-.like h3,.how h3{font-size:18px}.how h3{margin-bottom:8px}.like p+h3{margin-top:6px}.net g{transition:opacity .4s}.cap{font-size:15px;margin:8px 0 12px}
-.like{background:color-mix(in srgb,var(--c) 26%,var(--panel));border-radius:16px;padding:12px 16px;display:grid;gap:8px;max-width:66ch}.like dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 14px}.like dt{font:600 16px/1.5 Fredoka,sans-serif}.like dd{margin:0}
-.gs .g i.ch{box-shadow:inset 0 0 0 2px var(--ink)}#rd .ln{min-height:32px}
-.ps{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:15px;color:var(--soft)}.ps .seg{background:color-mix(in srgb,var(--c) 22%,var(--panel));color:var(--ink)}#base{flex-wrap:wrap}
-.sw{display:grid;gap:10px}.sw>div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.sw>div>span{flex:0 0 92px;font-size:15px;color:var(--soft)}
-.sw button.v{min-height:44px;padding:0 13px;border-radius:12px;font-weight:500;font-size:15px;background:color-mix(in srgb,var(--c) 20%,var(--panel))}.sw button.v[aria-pressed=true]{background:var(--c);box-shadow:inset 0 0 0 2px var(--ink),inset 0 -3px 0 color-mix(in srgb,var(--c) 82%,var(--edge))}
-.act details{flex:1 1 100%}.act{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;border-top:2px solid var(--line);padding-top:8px}
-pre{margin:0;background:var(--code);color:#fdf3f8;border-radius:14px;padding:14px;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;overflow:auto;max-height:340px}
-#more{max-width:66ch;margin-block:-10px}#more p{margin-bottom:12px}details summary{cursor:pointer;font:500 15px/44px Fredoka,sans-serif;color:var(--link)}details ul{margin:0;padding:0 0 6px;list-style:none}details li a{display:block;padding:5px 0;font-size:15px}
-#flow{display:flex;gap:6px}#flow .btn{white-space:nowrap}.sw em{flex:1 1 100%;font-style:normal;font-size:15px;line-height:1.35;color:var(--soft);margin-bottom:4px}
-@media(max-width:700px){main{grid-template-columns:minmax(0,1fr)}main .map{order:2}#st{position:static}#st .bd{padding:14px}#st>.hd{flex-wrap:wrap}.sw>div>span{flex-basis:100%}.gs{gap:5px}.gs .lab{flex-basis:62px}.lab button{font-size:14px;padding:0 4px}#st h2{font-size:21px}#flow{margin-left:auto}#flow .btn{padding:0 13px}.gs .op{flex-basis:12px}.nb{grid-template-columns:70px minmax(0,1fr)}.seg button{padding:0 10px}#st h2 small{display:block;margin:2px 0 0}}
-</style>
-<main class="wrap"><section class="map" aria-label="Model diagram"><div id="map"></div></section>
-<section id="st" aria-label="What this piece does"></section></main>
-<footer class="wrap"><h2>Keep exploring</h2><div><section><a href="https://poloclub.github.io/transformer-explainer/" target="_blank" rel="noopener">Transformer Explainer</a><p>From Georgia Tech. Type your own sentence and watch a full GPT-2 predict the next word, live in the browser.</p></section><section><a href="https://sebastianraschka.com/llm-architecture-gallery/" target="_blank" rel="noopener">LLM Architecture Gallery</a><p>By Sebastian Raschka. Diagrams of many released models, with a tool to compare two side by side.</p></section></div></footer>
-<style>
-dialog{border:0;padding:0;width:min(1080px,100vw - 32px);max-width:none;max-height:min(92dvh,880px);border-radius:24px;background:var(--panel);color:inherit;overflow:auto;overscroll-behavior:contain}
-dialog::backdrop{background:rgb(20 12 32/.5)}
-dialog>.hd{position:sticky;top:0;z-index:5;background:var(--c);padding:16px 18px;display:flex;gap:10px;align-items:center;justify-content:space-between}
-.hd h2{font-size:clamp(24px,4vw,32px)}.hd div{display:flex;gap:6px}
-.ic{width:44px;height:44px;border-radius:12px;background:color-mix(in srgb,var(--panel) 55%,transparent);display:grid;place-items:center}.ic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
-.tabs{display:flex;gap:6px;flex-wrap:wrap;padding:14px 18px 0}
-.tabs button{min-height:44px;padding:0 15px;border-radius:12px;font-weight:500;background:color-mix(in srgb,var(--c) 22%,var(--panel))}.tabs button[aria-pressed=true]{background:var(--c);box-shadow:inset 0 0 0 2px var(--ink),inset 0 -3px 0 color-mix(in srgb,var(--c) 82%,var(--edge))}
-.cols{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:22px;padding:14px 18px 22px;align-items:start}
-.stage{background:color-mix(in srgb,var(--c) 20%,var(--panel));border-radius:18px;padding:18px}
-.txt{display:grid;gap:12px}.txt h3{font-size:20px}.txt .eq{font:500 16px/1.6 Fredoka,sans-serif;background:color-mix(in srgb,var(--c) 20%,var(--panel));border-radius:12px;padding:10px 14px;overflow-x:auto}
-.txt ul{margin:4px 0 0;padding:0;list-style:none;display:grid;gap:2px}.txt li a{display:block;padding:5px 0;font-size:15px;line-height:1.35}.txt li span{color:var(--soft)}
-.use{justify-self:start}.use[disabled]{background:color-mix(in srgb,var(--c) 45%,var(--panel));color:var(--ink);cursor:default}
-.play{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px 12px;align-items:center;margin-top:16px}
-.play p{grid-column:1/-1;min-height:3.1em;font-size:16px}.play .ic{background:var(--ink);color:var(--on)}.play .ic svg{fill:currentColor;stroke-width:1.5}
-input[type=range]{accent-color:var(--ink);width:100%;height:32px;margin:0}
-.ctl{display:grid;grid-template-columns:auto minmax(0,1fr) 3.6em;gap:4px 12px;align-items:center;margin-top:8px;font-size:15px}.ctl output{text-align:right;font:600 16px Fredoka,sans-serif;font-variant-numeric:tabular-nums}
-.view{min-height:230px}.hint{font-size:14px;color:var(--soft)}
-.toks{display:flex;flex-wrap:wrap;gap:6px}.tk{background:var(--panel);border-radius:9px;padding:4px 10px;font:500 16px/1.5 Fredoka,sans-serif;min-height:34px}
-button.tk{min-height:44px}.tk[aria-pressed=true]{background:var(--c)}
-.vec{display:flex;gap:3px}.vec i{flex:1;height:24px;border-radius:6px;transition:background .5s,transform .5s var(--ease),opacity .5s}
-.row{display:grid;align-items:center;gap:8px;margin-bottom:5px;font-size:15px}
-.big{font:600 34px/1 Fredoka,sans-serif}
-.hb{height:22px;border-radius:7px;background:var(--c);transition:width .6s var(--ease),background .4s,opacity .4s}
-svg{display:block;width:100%;overflow:visible}svg text{font:500 14px Fredoka,sans-serif;fill:var(--ink)}
-.mx{display:grid;gap:4px}.mx>*{display:grid;place-items:center;font:500 clamp(13px,2vw,16px)/1 Fredoka,sans-serif}.mx .c{aspect-ratio:1.5;border-radius:8px;transition:background .5s,opacity .4s,color .3s}
-@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:560px){dialog{width:100vw;max-height:94dvh;margin-bottom:0;border-radius:22px 22px 0 0}.stage{padding:14px}}
-.cols.one{grid-template-columns:minmax(0,1fr)}
-.use[aria-disabled=true]{background:color-mix(in srgb,var(--c) 45%,var(--panel));color:var(--ink);cursor:default}
-#st[aria-busy=true] .how,#st[aria-busy=true] .gs{opacity:.45}.how,.gs{transition:opacity .2s}
-@media(max-width:560px){.how{margin-inline:-8px;padding:12px 8px}.how svg text,#stage svg text{font-size:17px!important;letter-spacing:-.03em}.sent{min-height:104px!important}.mxr{min-height:62px}}
-@media(pointer:coarse){.lab button,.gs .g i{height:32px}.lab button{line-height:32px}}
-@media print{*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
-</style>
-<dialog id="dlg" aria-labelledby="dt"><div class="hd"><h2 id="dt"></h2><div><button class="ic" id="prev" aria-label="Previous block"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button class="ic" id="next" aria-label="Next block"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><button class="ic" id="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div>
-<div class="tabs" id="tabs"></div><div class="cols"><div class="stage" id="stage"></div><div class="txt" id="txt"></div></div></dialog>
-<script>
-{
-/* ---------- papers ---------- */
-const P={bpe:['Neural machine translation of rare words with subword units','Sennrich et al., 2015','1508.07909'],byt5:['ByT5: towards a token-free future','Xue et al., 2021','2105.13626'],blt:['Byte Latent Transformer','Pagnoni et al., 2024','2412.09871'],
-w2v:['Efficient estimation of word representations','Mikolov et al., 2013','1301.3781'],tie:['Using the output embedding to improve language models','Press and Wolf, 2016','1608.05859'],
-aiayn:['Attention is all you need','Vaswani et al., 2017','1706.03762'],rope:['RoFormer: enhanced transformer with rotary position embedding','Su et al., 2021','2104.09864'],alibi:['Train short, test long (ALiBi)','Press et al., 2021','2108.12409'],
-nope1:['Transformer language models without positional encodings still learn positional information','Haviv et al., 2022','2203.16634'],nope2:['The impact of positional encoding on length generalization','Kazemnejad et al., 2023','2305.19466'],
-ln:['Layer normalization','Ba et al., 2016','1607.06450'],rms:['Root mean square layer normalization','Zhang and Sennrich, 2019','1910.07467'],pre:['On layer normalization in the transformer architecture','Xiong et al., 2020','2002.04745'],sandw:['CogView (introduces sandwich norm)','Ding et al., 2021','2105.13290'],deep:['DeepNet: scaling transformers to 1,000 layers (DeepNorm)','Wang et al., 2022','2203.00555'],gem2:['Gemma 2','Gemma Team, 2024','2408.00118'],
-mqa:['Fast transformer decoding: one write-head is all you need','Shazeer, 2019','1911.02150'],gqa:['GQA: training generalized multi-query models','Ainslie et al., 2023','2305.13245'],ds2:['DeepSeek-V2 (introduces MLA)','DeepSeek-AI, 2024','2405.04434'],ds3:['DeepSeek-V3 technical report','DeepSeek-AI, 2024','2412.19437'],
-long:['Longformer','Beltagy et al., 2020','2004.05150'],mis:['Mistral 7B','Jiang et al., 2023','2310.06825'],gelu:['Gaussian error linear units','Hendrycks and Gimpel, 2016','1606.08415'],glu:['GLU variants improve transformer','Shazeer, 2020','2002.05202'],
-moe:['Outrageously large neural networks','Shazeer et al., 2017','1701.06538'],sw:['Switch transformers','Fedus et al., 2021','2101.03961'],mix:['Mixtral of experts','Jiang et al., 2024','2401.04088'],kv:['Feed-forward layers are key-value memories','Geva et al., 2020','2012.14913'],
-ut:['Universal transformers','Dehghani et al., 2018','1807.03819'],hug:['Scaling up test-time compute with latent reasoning (Huginn)','Geiping et al., 2025','2502.05171'],ares:['Attention residuals','Kimi Team, 2026','2603.15031'],shaw:['Self-attention with relative position representations','Shaw et al., 2018','1803.02155'],
-res:['Deep residual learning for image recognition','He et al., 2015','1512.03385'],kd:['Distilling the knowledge in a neural network','Hinton et al., 2015','1503.02531'],
-topk:['Hierarchical neural story generation','Fan et al., 2018','1805.04833'],topp:['The curious case of neural text degeneration','Holtzman et al., 2019','1904.09751'],minp:['Min-p sampling','Nguyen et al., 2024','2407.01082']}
-/* ---------- modules: o = options [label, short label on the block, explanation, formula, papers] ---------- */
-const M={
-tokens:{n:'Tokenizer',c:'tok',k:'tok',o:{
- bpe:['BPE','BPE','Models read numbers, so text is first cut into pieces from a fixed vocabulary. Byte pair encoding (BPE) builds that vocabulary from a corpus, a large collection of example text. </p><p><b>Learning, done once:</b> split the corpus into word-like chunks, and those into single bytes. Count every pair of neighbors inside the chunks and glue the most frequent pair into a new piece. Count again and repeat, tens of thousands of times. The result is an ordered list of merges, with the most useful ones first.</p><p><b>Using it, on your text:</b> start from single bytes again and replay that list, earliest merge first, until none applies. Nothing is counted anymore. Common words end up as one token and rare words split into familiar chunks.</p><p>The paper below merged characters. GPT-2 applied the same idea to bytes.','vocabulary ≈ 50,000 to 260,000 pieces',['bpe']],
- bytes:['Raw bytes','Raw bytes','Skip the learned vocabulary and feed the UTF-8 bytes. Nothing is ever out of vocabulary and typos do less damage, but sequences get several times longer, and attention has to pay for every extra position.','vocabulary = 256',['byt5','blt']]}},
-embedding:{n:'Token embedding',c:'emb',o:{_:['','one row per token','Each token ID is a row number in a big learned table. Looking up the row turns an arbitrary ID into a vector the network can do arithmetic on. Tokens used in similar ways drift toward similar rows during training.','x = E[token id], with E of shape vocab × d',['w2v','tie']]}},
-position:{n:'Position',c:'pos',k:'pos',o:{
- rope:['RoPE','RoPE turns Q and K','Applied inside attention, in every block, to queries and keys only. The embeddings are never touched. RoPE splits each query and key into pairs of numbers and rotates every pair by an angle that grows with position. When two words are compared, only the difference in rotation survives, so position enters the score only through how far apart the words are, not where they sit.','angle = position × θ<sub>i</sub>, θ<sub>i</sub> = 10000<sup>−2i/d</sup>, d = key size per head',['rope']],
- learned:['Learned','Learned','Added once, to the embeddings, before the first block. A second table holds one trained vector per position. Simple and effective, but there is no row for a position beyond the training length, so the context window is a hard wall.','x = E[token] + W[position]',['aiayn']],
- sin:['Sinusoidal','Sinusoidal','Added once, to the embeddings, before the first block. Every position gets a fixed fingerprint made of sine and cosine waves. Fast waves separate neighbors, slow waves separate distant regions, a bit like the hands of a clock. Nothing is learned. (With only 8 numbers and 6 words, this toy uses 100 in place of 10000.)','PE(p, 2i) = sin(p / 10000<sup>2i/d</sup>), PE(p, 2i+1) = cos(p / 10000<sup>2i/d</sup>)',['aiayn']],
- alibi:['ALiBi','ALiBi bias on scores','Applied inside attention, in every block, to the scores. The embeddings, queries and keys are left alone; a penalty that grows with distance is subtracted from each score. Each head gets its own slope: steep heads read locally, shallow heads look far back.','score = q·k / √d<sub>k</sub> − m × distance',['alibi']],
- rel:['Relative','Learned bias on scores','Applied inside attention, in every block, to the scores. Every head learns a bonus or a penalty for each distance: one step back, two steps back, and so on. It can prefer the previous word, or a word three back, where ALiBi can only fade with distance. In Inkling 2 Mini, and in this toy, the bias also depends on the word doing the looking.','score = q·k / √d<sub>k</sub> + bias(word, distance)',['shaw']],
- nope:['None','','Add nothing. A causal model can still work out rough positions, because the first token sees one token, the second sees two, and so on. That asymmetry leaks order into the network.','score = q·k / √d<sub>k</sub>',['nope1','nope2']]}},
-norm:{n:'Normalization',c:'norm',k:'norm',o:{
- rms:['RMSNorm','RMSNorm','Divide each token’s vector by its typical size so numbers stay in a healthy range layer after layer. RMSNorm skips the centering step in LayerNorm: it is cheaper and usually works as well. This toy leaves out the learned gain γ.','x / √mean(x²) × γ',['rms']],
- ln:['LayerNorm','LayerNorm','For each token separately, subtract the mean of its vector, then divide by the standard deviation. A learned scale (γ) and shift (β) let the model undo it where that helps; this toy leaves them out.','(x − mean) / std × γ + β',['ln']]}},
-'norm-placement':{n:'Norm placement',c:'norm',k:'place',o:{
- pre:['Before (pre-norm)','','Normalize the copy that goes into each sublayer and leave the main path untouched. The signal has a clean route from the first layer to the last, which makes deep stacks much easier to train.','x + f(norm(x))',['pre']],
- post:['After (post-norm)','','The original 2017 design: add first, then normalize the result. Every layer rescales the main path, so deep versions need careful learning-rate warmup. DeepNorm is a variant of this: it also normalizes after the add, so the residual is included, but first scales the residual up by a constant α and starts some weights smaller. That keeps very deep stacks stable.','norm(x + f(x)), or norm(α·x + f(x)) in DeepNorm',['aiayn','pre','deep']],
- sand:['Both sides (sandwich)','','Known as sandwich norm: normalize what goes in and what comes out of each sublayer. The residual is added after the second norm, so the main path itself is never normalized. DeepNorm differs here, because its norm comes after the add and includes the residual. Gemma 2 uses the sandwich to keep training stable.','x + norm(f(norm(x)))',['sandw','gem2']]}},
-attention:{n:'Self-attention',c:'attn',k:'attn',o:{
- mha:['MHA','Multi-head','Each token’s vector is projected three ways: a query (what it is searching for), a key (what it can be found by) and a value (what it hands over when found). The dot product of a query and a key says how well they match. Heads run this in parallel with their own projections, so each can search for something different. In plain multi-head attention, every head owns its own keys and values.','softmax(QKᵀ / √d<sub>k</sub>) V',['aiayn']],
- gqa:['GQA','Grouped-query','While generating, keys and values of all past tokens are kept in memory. Grouped-query attention lets a few query heads share one key/value head, which cuts that memory by the group size with little loss in quality.','KV heads = heads ÷ group size',['gqa']],
- mqa:['MQA','Multi-query','The extreme case of sharing: all query heads read from a single key/value head. This has the smallest cache of the sharing designs and the fastest decoding, sometimes at a cost in quality.','KV heads = 1',['mqa']],
- mla:['MLA','Multi-head latent','Multi-head latent attention. Rather than sharing heads, squeeze each token into one small latent vector and cache that. Every head rebuilds its own keys and values from it. Real MLA also caches a few extra uncompressed numbers per token for RoPE; this toy skips them.','c = x·W<sub>down</sub>, then K = c·W<sub>K</sub>, V = c·W<sub>V</sub>',['ds2','ds3']]}},
-'attention-range':{n:'Attention range',c:'attn',k:'range',o:{
- full:['Full','Sees everything','Each token can look at itself and everything before it, never ahead. The causal mask enforces that. Compute grows with the square of the length and the cache grows with every token.','j ≤ i',['aiayn']],
- win:['Sliding window','Sees last 4,096','Each token only sees the most recent W tokens. The cache stops growing once the window is full. Information from further back can still arrive indirectly, hopping one window per layer.','i − W < j ≤ i',['long','mis']]}},
-'feed-forward':{n:'Feed-forward',c:'ffn',k:'ffn',o:{
- relu:['ReLU','ReLU','The simplest switch. A negative number becomes zero, and a positive one passes through unchanged.','W₂ · max(0, W₁x)',['aiayn','kv']],
- gelu:['GELU','GELU','Like ReLU with a soft corner. Small negative inputs still pass a little signal and gradient, so neurons are less likely to get stuck off.','W₂ · GELU(W₁x)',['gelu','kv']],
- swiglu:['SwiGLU','SwiGLU','Multiply the row by two learned tables: one makes values, the other makes a gate that decides how much of each value gets through. The network learns what to compute and when to use it. The activation is SiLU, a smooth curve much like GELU, and it is applied only to the gate.','W₂ · (SiLU(W<sub>g</sub>x) ⊙ W<sub>v</sub>x)',['glu']]}},
-residual:{n:'Residual add',c:'res',o:{_:['','','Each sublayer (attention or feed-forward) adds its output to what came in, instead of replacing it. The vector becomes a shared notebook: every layer reads from it and writes a small edit. It also helps training: corrections, called gradients, get a direct path back to the early layers.','x ← x + f(x)',['res']]}},
-'output-head':{n:'LM head',c:'out',k:'tie',o:{
- tied:['Tied','Tied to embedding','The LM head is also called the unembedding. Compare the final vector with a vector for every token in the vocabulary. Each dot product is a logit: a raw score for how well that token fits next. Tying reuses the embedding table for this, saving a whole table of parameters.','logits = h · Eᵀ',['tie']],
- untied:['Separate','Separate matrix','The LM head is also called the unembedding. Here it has its own table, used only for output. Reading a word and predicting it are different jobs, and in large models the extra table is a small share of the total.','logits = h · Uᵀ',['tie']]}},
-softmax:{n:'Softmax',c:'out',o:{_:['','logits to probabilities','Logits can be any number, and there is one row of them for every position in every sequence. Softmax makes each row positive with an exponential, then divides by the row’s total. Exponentials reward leads: at temperature 1, a logit that is 1 higher becomes about 2.7 times more likely.','p<sub>i</sub> = e<sup>z<sub>i</sub>/T</sup> / Σ<sub>j</sub> e<sup>z<sub>j</sub>/T</sup>',['aiayn','kd']]}},
-sampling:{n:'Pick a word (sampling)',c:'out',k:'samp',o:{
- greedy:['Greedy','Greedy','Always take the most likely token. It is repeatable and good for short factual answers, but longer text tends to fall into loops.','argmax p',['topp']],
- topk:['Top-k','Top-k','Keep the k most likely tokens, rescale them to add up to 1, and draw one at random. The cutoff is the same whether the model is confident or unsure.','keep the k largest p',['topk']],
- topp:['Top-p','Top-p','Keep the smallest set of tokens whose probabilities add up to at least p. The set shrinks when the model is confident and grows when many answers would do.','smallest set with total probability ≥ p',['topp']],
- minp:['Min-p','Min-p','Keep every token that is at least some fraction as likely as the favorite. The bar moves with the model’s confidence, which helps at high temperature.','keep p ≥ m × p<sub>max</sub>',['minp']]}}}
-const LT='A looped transformer runs the same block several times before it answers. That adds steps of computation while adding almost no weights to store: only the small gates described below. In Inkling 2 Mini, blocks 7 to 18 of 24 run three times, so each token makes 48 block visits with 24 blocks of weights. Every pass starts again from the rows that entered the loop, and passes 2 and 3 also get a message: a summary of what the pass before worked out. A learned gate sets how much of the starting row to forget and how much of the message to let in. The gate starts closed and opens during training.</p><p><b>Simplified here:</b> this toy mixes the message in once per pass, with one learned gate for each of the 8 numbers. The real model does it inside every looped block, separately for queries, keys, values and experts, and its gates depend on the word. Each pass also keeps its own keys and values, so looping costs time and cache memory rather than many more weights. The real model also has short convolutions, which let each word take in the few words just before it outside attention.'
-M.looping={n:'Loop',c:'again',k:'loop',o:Object.fromEntries([['l1','Once'],['l2','Twice'],['l3','3 times']].map(([k,n])=>[k,[n,'',LT,'x = (1 − forget) ⊙ start + gate ⊙ message',['hug','ut','ares']]]))}
-/* one network or many experts: a separate choice from the activation */
-const MOE=['MoE','Mixture of experts','Keep many feed-forward networks, each with its own activation inside, and let a small router send each token to only a few. The model can store far more parameters while each token pays for just the experts it visits.','Σ p<sub>e</sub> · expert<sub>e</sub>(x), over the top experts',['moe','sw','mix']]
-M.tensor={n:'What is a tensor?',c:'emb',o:{_:['','','A tensor is an array of numbers with any number of dimensions. A single number has 0, a row (vector) has 1, a grid (matrix) has 2, and a stack of matrices has 3. Its shape lists the size of each dimension. The model reads whole stacks at once: many sentences side by side, all pushed through the same steps.','shape = sentences × words × 8',[]]}}
-/* ---------- a real, very small transformer: 6 tokens, 8 numbers per token, 4 heads, 1 block ---------- */
-const Toy=(()=>{
-const VOC=['The','cat','dog','bird','sat','ran','hid','because','it','was','tired','hungry','cold'],D=8,H=4,HD=2,F=12,PAIR={cat:'tired',dog:'hungry',bird:'cold'}
-/* matrices with reverse-mode gradients */
-const mk=(r,c,d)=>({r,c,d:d||new Float64Array(r*c),g:null,b:null})
-let tape=null
-const out=(r,c,b)=>{const t=mk(r,c);if(tape){t.g=new Float64Array(r*c);t.b=b;tape.push(t)}return t}
-const G=t=>t.g||(t.g=new Float64Array(t.r*t.c))
-const mm=(a,b)=>{const o=out(a.r,b.c,o=>{const ga=G(a),gb=G(b);for(let i=0;i<a.r;i++)for(let k=0;k<a.c;k++){let s=0;const x=a.d[i*a.c+k];for(let j=0;j<b.c;j++){const g=o.g[i*b.c+j];s+=g*b.d[k*b.c+j];gb[k*b.c+j]+=g*x}ga[i*a.c+k]+=s}});for(let i=0;i<a.r;i++)for(let k=0;k<a.c;k++){const x=a.d[i*a.c+k];for(let j=0;j<b.c;j++)o.d[i*b.c+j]+=x*b.d[k*b.c+j]}return o}
-const T=a=>{const o=out(a.c,a.r,o=>{const g=G(a);for(let i=0;i<a.r;i++)for(let j=0;j<a.c;j++)g[i*a.c+j]+=o.g[j*a.r+i]});for(let i=0;i<a.r;i++)for(let j=0;j<a.c;j++)o.d[j*a.r+i]=a.d[i*a.c+j];return o}
-const add=(a,b)=>{const o=out(a.r,a.c,o=>{const x=G(a),y=G(b);o.g.forEach((g,i)=>{x[i]+=g;y[i]+=g})});o.d.forEach((_,i)=>o.d[i]=a.d[i]+b.d[i]);return o}
-const mul=(a,b)=>{const o=out(a.r,a.c,o=>{const x=G(a),y=G(b);o.g.forEach((g,i)=>{x[i]+=g*b.d[i];y[i]+=g*a.d[i]})});o.d.forEach((_,i)=>o.d[i]=a.d[i]*b.d[i]);return o}
-const scale=(a,k)=>{const o=out(a.r,a.c,o=>{const x=G(a);o.g.forEach((g,i)=>x[i]+=g*k)});a.d.forEach((v,i)=>o.d[i]=v*k);return o}
-const act=(a,f,df)=>{const o=out(a.r,a.c,o=>{const x=G(a);o.g.forEach((g,i)=>x[i]+=g*df(a.d[i]))});a.d.forEach((v,i)=>o.d[i]=f(v));return o}
-const cols=(a,s,n)=>{const o=out(a.r,n,o=>{const x=G(a);for(let i=0;i<a.r;i++)for(let j=0;j<n;j++)x[i*a.c+s+j]+=o.g[i*n+j]});for(let i=0;i<a.r;i++)for(let j=0;j<n;j++)o.d[i*n+j]=a.d[i*a.c+s+j];return o}
-const cat=l=>{const c=l.reduce((s,t)=>s+t.c,0),r=l[0].r,o=out(r,c,o=>{let s=0;for(const t of l){const x=G(t);for(let i=0;i<r;i++)for(let j=0;j<t.c;j++)x[i*t.c+j]+=o.g[i*c+s+j];s+=t.c}});let s=0;for(const t of l){for(let i=0;i<r;i++)for(let j=0;j<t.c;j++)o.d[i*c+s+j]=t.d[i*t.c+j];s+=t.c}return o}
-const rows=(a,ix)=>{const o=out(ix.length,a.c,o=>{const x=G(a);ix.forEach((r,i)=>{for(let j=0;j<a.c;j++)x[r*a.c+j]+=o.g[i*a.c+j]})});ix.forEach((r,i)=>{for(let j=0;j<a.c;j++)o.d[i*a.c+j]=a.d[r*a.c+j]});return o}
-/* each row times one number from column k of w */
-const byCol=(a,w,k)=>{const o=out(a.r,a.c,o=>{const x=G(a),y=G(w);for(let i=0;i<a.r;i++)for(let j=0;j<a.c;j++){const g=o.g[i*a.c+j];x[i*a.c+j]+=g*w.d[i*w.c+k];y[i*w.c+k]+=g*a.d[i*a.c+j]}});for(let i=0;i<a.r;i++)for(let j=0;j<a.c;j++)o.d[i*a.c+j]=a.d[i*a.c+j]*w.d[i*w.c+k];return o}
-const soft=(a,ok=()=>true)=>{const o=out(a.r,a.c,o=>{const x=G(a);for(let i=0;i<a.r;i++){let s=0;for(let j=0;j<a.c;j++)s+=o.g[i*a.c+j]*o.d[i*a.c+j];for(let j=0;j<a.c;j++)x[i*a.c+j]+=o.d[i*a.c+j]*(o.g[i*a.c+j]-s)}});for(let i=0;i<a.r;i++){let m=-1/0,s=0;for(let j=0;j<a.c;j++)if(ok(i,j))m=Math.max(m,a.d[i*a.c+j]);for(let j=0;j<a.c;j++)if(ok(i,j))s+=o.d[i*a.c+j]=Math.exp(a.d[i*a.c+j]-m);for(let j=0;j<a.c;j++)o.d[i*a.c+j]/=s}return o}
-const unit=(a,ln)=>{const n=a.c,S=[],C=new Float64Array(a.d);const o=out(a.r,n,o=>{const x=G(a);for(let i=0;i<a.r;i++){let p=0,m=0;for(let j=0;j<n;j++)p+=o.g[i*n+j]*C[i*n+j];const t=[];for(let j=0;j<n;j++){t[j]=o.g[i*n+j]/S[i]-C[i*n+j]*p/(n*S[i]**3);m+=t[j]/n}for(let j=0;j<n;j++)x[i*n+j]+=t[j]-(ln?m:0)}});
- for(let i=0;i<a.r;i++){let m=0,s=0;if(ln){for(let j=0;j<n;j++)m+=a.d[i*n+j]/n;for(let j=0;j<n;j++)C[i*n+j]-=m}for(let j=0;j<n;j++)s+=C[i*n+j]**2/n;S[i]=Math.sqrt(s+1e-5);for(let j=0;j<n;j++)o.d[i*n+j]=C[i*n+j]/S[i]}return o}
-/* each number times a learned weight shared by all rows */
-const byRow=(a,w)=>{const o=out(a.r,a.c,o=>{const x=G(a),y=G(w);for(let i=0;i<a.r;i++)for(let j=0;j<a.c;j++){const g=o.g[i*a.c+j];x[i*a.c+j]+=g*w.d[j];y[j]+=g*a.d[i*a.c+j]}});for(let i=0;i<a.r;i++)for(let j=0;j<a.c;j++)o.d[i*a.c+j]=a.d[i*a.c+j]*w.d[j];return o}
-/* row i of a holds one value per distance; place it at column i - distance */
-const byDist=a=>{const n=a.r,o=out(n,n,o=>{const x=G(a);for(let i=0;i<n;i++)for(let j=0;j<=i;j++)x[i*a.c+i-j]+=o.g[i*n+j]});for(let i=0;i<n;i++)for(let j=0;j<=i;j++)o.d[i*n+j]=a.d[i*a.c+i-j];return o}
-const th=[Math.tanh,x=>1-Math.tanh(x)**2],less=[x=>1-Math.tanh(x),x=>Math.tanh(x)**2-1]
-const TH=.6,turn=(a,sg=1)=>{const o=out(a.r,2,o=>{const x=G(a);for(let i=0;i<a.r;i++){const c=Math.cos(i*TH),s=Math.sin(i*TH);x[2*i]+=c*o.g[2*i]+s*o.g[2*i+1];x[2*i+1]+=-s*o.g[2*i]+c*o.g[2*i+1]}});for(let i=0;i<a.r;i++){const c=Math.cos(i*TH),s=Math.sin(i*TH);o.d[2*i]=c*a.d[2*i]-s*a.d[2*i+1];o.d[2*i+1]=s*a.d[2*i]+c*a.d[2*i+1]}return o}
-const A={relu:[x=>Math.max(0,x),x=>x>0?1:0],gelu:[x=>x/(1+Math.exp(-1.702*x)),x=>{const s=1/(1+Math.exp(-1.702*x));return s+1.702*x*s*(1-s)}],silu:[x=>x/(1+Math.exp(-x)),x=>{const s=1/(1+Math.exp(-x));return s+x*s*(1-s)}]}
-const SIN=(()=>{const t=mk(6,D);for(let p=0;p<6;p++)for(let i=0;i<D;i++)t.d[p*D+i]=(i%2?Math.cos:Math.sin)(p/100**(2*(i>>1)/D));return t})()
-const LAT=4,E=4,EF=6
-function init(s){let q=s.seed||7;const u=()=>{q=(q*16807)%2147483647;return q/2147483647},n=()=>Math.sqrt(-2*Math.log(u()))*Math.cos(6.2832*u()),w=(r,c,k)=>{const t=mk(r,c);for(let i=0;i<r*c;i++)t.d[i]=n()*k;return t},kv=s.attn=='mha'?4:s.attn=='gqa'?2:1,W={E:w(13,D,.5)}
- if(s.pos=='learned')W.P=w(6,D,.3)
- W.Q=w(D,H*HD,.4);if(s.attn=='mla'){W.Dn=w(D,LAT,.5);W.K=w(LAT,H*HD,.5);W.V=w(LAT,H*HD,.5)}else{W.K=w(D,kv*HD,.4);W.V=w(D,kv*HD,.4)}W.O=w(H*HD,D,.4)
- if(s.nets=='moe'){W.R=w(D,E,.4);for(let e=0;e<E;e++){if(s.ffn=='swiglu')W['a'+e]=w(D,EF,.4);W['b'+e]=w(D,EF,.4);W['c'+e]=w(EF,D,.4)}}else{W.A=w(D,F,.4);if(s.ffn=='swiglu')W.B=w(D,F,.4);W.C=w(F,D,.4)}
- if(s.tie!='tied')W.U=w(13,D,.4)
- if(s.pos=='rel'){W.Rq=w(D,H*2,.4);W.Rt=w(H*2,6,.4)}
- if(loops(s)>1){W.g1=mk(1,D);W.g2=mk(1,D)}return W}
-/* both loop gates start at 0: closed, so every pass begins training as a plain repeat */
-const loops=s=>+(s.loop||'l1').slice(1)
-/* one forward pass; rec collects every intermediate result for the page */
-function forward(s,W,ids,rec){const off=s.off||{},n=ids.length;let ps=0;const push=(k,id,a,b,x={})=>{rec&&rec.push({k,id,a,b,ps,off:!!off[k],...x});return b}
- const nrm=(x,k)=>push(k,'norm',x,off[k]?x:unit(x,s.norm=='ln'))
- let x=rows(W.E,ids);push('emb','embedding',null,x)
- if(s.pos=='learned'||s.pos=='sin'){const p=s.pos=='sin'?mk(n,D,SIN.d.slice(0,n*D)):rows(W.P,ids.map((_,i)=>i));x=push('pos','position',x,off.pos?x:add(x,p),{p})}
- const win=s.range=='win'?4:99,ok=(i,j)=>j<=i&&j>i-win
- const attn=x=>{const kv=s.attn=='mha'?4:s.attn=='gqa'?2:1,Q=mm(x,W.Q),c=s.attn=='mla'?mm(x,W.Dn):x,K=mm(c,W.K),V=mm(c,W.V),hs=[],o=[],rq=s.pos=='rel'?mm(x,W.Rq):null
-  for(let h=0;h<H;h++){const g=s.attn=='mla'?h:Math.floor(h*kv/H);let q=cols(Q,h*HD,HD),k=cols(K,g*HD,HD);const q0=q,k0=k;if(s.pos=='rope'){q=turn(q);k=turn(k)}
-   let z=scale(mm(q,T(k)),1/Math.sqrt(HD));const raw=z;if(s.pos=='alibi'){const m=mk(n,n);for(let i=0;i<n;i++)for(let j=0;j<=i;j++)m.d[i*n+j]=-(i-j)*2**-(2*h+2);z=add(z,m)}
-   if(s.pos=='rel')z=add(z,byDist(mm(cols(rq,h*2,2),rows(W.Rt,[h*2,h*2+1]))))
-   const p=soft(z,ok);const v=cols(V,g*HD,HD);hs.push({z,p,g,raw,q0,k0,v});o.push(mm(p,v))}
-  const y=mm(cat(o),W.O);return push('attn','attention',x,off.attn?mk(n,D):y,{hs,ok,lat:s.attn=='mla'?c:null})}
- const ffn=x=>{let y,e={};if(s.nets=='moe'){const r=mm(x,W.R),top=[];for(let i=0;i<n;i++)top.push([...r.d.slice(i*E,i*E+E)].map((v,j)=>[v,j]).sort((a,b)=>b[0]-a[0]).slice(0,2).map(v=>v[1]));const p=soft(r,(i,j)=>top[i].includes(j)),ex=[];for(let k=0;k<E;k++){const u=mm(x,W['b'+k]),o=mm(s.ffn=='swiglu'?mul(mm(x,W['a'+k]),act(u,...A.silu)):act(u,...A[s.ffn]),W['c'+k]);ex.push(o);const t=byCol(o,p,k);y=y?add(y,t):t}e={r,p,top,ex}}
-  else if(s.ffn=='swiglu'){const v=mm(x,W.A),g=mm(x,W.B),a=act(g,...A.silu),m=mul(v,a);y=mm(m,W.C);e={v,g,on:a,m}}
-  else{const v=mm(x,W.A),a=act(v,...A[s.ffn]);y=mm(a,W.C);e={v,on:a}}
-  return push('ffn','feed-forward',x,off.ffn?mk(n,D):y,e)}
- const sub=(x,f,i)=>{let y=x;if(s.place!='post')y=nrm(y,`n${i}a`);y=f(y);if(s.place=='sand')y=nrm(y,`n${i}b`);x=push('r'+i,'residual',x,off['r'+i]?y:add(x,y),{e:y});return s.place=='post'?nrm(x,`n${i}c`):x}
- /* looped models run the block again with the same weights. Every pass starts from the same rows and gets a gated message from the pass before */
- const start=x,N=loops(s),lens=[],read=x=>mm(s.place!='post'&&!off.nf?unit(x,s.norm=='ln'):x,T(s.tie=='tied'?W.E:W.U)),lp=[]
- for(let i=1;i<=N;i++){ps=0;if(i>1){const m=unit(x,false),keep=act(W.g1,...less),let_=act(W.g2,...th),a=byRow(start,keep),b=byRow(m,let_);x=add(a,b);if(rec)lp.push({k:'loop',id:'looping',a:start,m,b:x,keep,let_,lp:i,ps:0,off:false,lens})}
-  ps=i;x=sub(x,attn,1);x=sub(x,ffn,2);if(rec&&N>1){const z=soft(read(x));lens.push(Array.from(z.d.slice((n-1)*13)))}}
- ps=0;if(rec)rec.push(...lp)
- if(s.place!='post')x=nrm(x,'nf')
- const z=push('head','output-head',x,mm(x,T(s.tie=='tied'?W.E:W.U)));if(!rec)return z
- const p=soft(z);push('soft','softmax',z,p);push('samp','sampling',p,p);return p}
-const SENT=[];for(const a in PAIR)for(const v of['sat','ran','hid'])SENT.push(['The',a,v,'because','it','was',PAIR[a]].map(t=>VOC.indexOf(t)))
-function*train(s,steps=260){const W=init(s),ps=Object.values(W),m=ps.map(p=>new Float64Array(p.d.length)),v=ps.map(p=>new Float64Array(p.d.length)),clean={...s,off:{}};let L=0
- for(let t=1;t<=steps;t++){ps.forEach(p=>p.g=new Float64Array(p.d.length));L=0
-  for(const q of SENT){tape=[];const z=forward(clean,W,q.slice(0,6)),n=z.c;for(let i=0;i<6;i++){let mx=-1/0,sm=0;for(let j=0;j<n;j++)mx=Math.max(mx,z.d[i*n+j]);const e=[];for(let j=0;j<n;j++)sm+=e[j]=Math.exp(z.d[i*n+j]-mx);const w=(i==5?3:.6)/9;for(let j=0;j<n;j++)z.g[i*n+j]=w*(e[j]/sm-(j==q[i+1]?1:0));if(i==5)L-=Math.log(e[q[6]]/sm)/9}
-   for(let k=tape.length-1;k>=0;k--)tape[k].b&&tape[k].b(tape[k])}
-  tape=null;if(L<(s.range=='win'&&loops(s)<2?1.13:.07)&&t>40)break;yield t;const lr=.03*Math.min(1,t/15)*(t>steps*.7?.4:1);ps.forEach((p,k)=>p.d.forEach((x,i)=>{const g=p.g[i]+.0008*x;m[k][i]=.9*m[k][i]+.1*g;v[k][i]=.99*v[k][i]+.01*g*g;p.d[i]=x-lr*(m[k][i]/(1-.9**t))/(Math.sqrt(v[k][i]/(1-.99**t))+1e-8)}))}
- ps.forEach(p=>p.g=null);return{W,L}}
-return{loops,VOC,PAIR,train,forward,init,D,H,F,SENT}})()
-const REAL={gpt2:{n:'GPT-2',d:768,L:12,H:12,V:50257,by:'124M parameters'},llama:{n:'Llama 3 8B',d:4096,L:32,H:32,V:128256,by:'8B parameters'},ds:{n:'DeepSeek-V3',d:7168,L:61,H:128,V:129280,by:'671B parameters'},ink:{n:'Inkling 2 Mini',d:2304,L:24,H:24,V:200058,by:'26B parameters'}}
-const BASE={gpt2:{pos:'learned',norm:'ln',place:'pre',attn:'mha',range:'full',ffn:'gelu',tie:'tied'},llama:{pos:'rope',norm:'rms',place:'pre',attn:'gqa',range:'full',ffn:'swiglu',tie:'untied'},ds:{pos:'rope',norm:'rms',place:'pre',attn:'mla',range:'full',ffn:'swiglu',nets:'moe',tie:'untied'}}
-for(const k in BASE){BASE[k].loop='l1';BASE[k].nets??='one'}
-BASE.ink={pos:'rel',norm:'rms',place:'pre',attn:'gqa',range:'win',ffn:'swiglu',nets:'moe',tie:'untied',loop:'l3'}
-const KEYS=['pos','norm','place','attn','range','ffn','tie','loop','nets']
-/* plain-language version of each piece */
-const EASY={tokens:'A model can only work with numbers. So the sentence is cut into pieces it knows, and each piece, called a token, is swapped for its number (its ID) in a fixed list, the vocabulary.',
-embedding:'Each word’s number points to a row in a big table. That row, 8 numbers here, is all the model has on the word so far. A row of numbers like this is also called a vector. Every later step edits these same rows.',
-position:'The rows say which words are here, but not in what order. So each row gets a small nudge that depends on its place in the sentence.',
-norm:'Rows can grow too large or too small as they get edited. This step scales every row to the same overall size, and keeps its pattern.',
-attention:'This is the only step here where words can look at each other. It is called self-attention because they look within their own sentence. A causal mask hides everything ahead, so each word looks back, finds the earlier words that matter to it, and copies some of their information into its own row.',
-residual:'The steps before this only suggest an edit. Here that edit is added to the row we already had, so the row is updated, not replaced.',
-'feed-forward':'Attention gathered information from other words. Here each word works on its own and makes sense of what it gathered. It does this with the classic kind of neural network, the MLP (multilayer perceptron). The result is another small edit to its row.',
-'output-head':'This is the LM head (language model head). It compares a row with every word the model knows, and gives each word a score. The row of the last word decides what comes next.',
-softmax:'Scores can be any number, so they are hard to compare. Softmax turns them into chances that add up to 100%.',
-looping:'Most models run each block once. A looped model runs the same block again before it answers, so it gets more steps to think without storing more weights. Every pass starts from the same rows, plus a message from the pass before.',
-sampling:'Pick a word using those chances, add it to the sentence, and run everything again for the next word. That loop is how a chatbot writes.'}
-const SV={rope:'RoPE',learned:'Learned',sin:'Sinusoidal',alibi:'ALiBi',rel:'Relative',nope:'None',l1:'Once',l2:'Twice',l3:'3 times',rms:'RMSNorm',ln:'LayerNorm',pre:'Before',post:'After',sand:'Both sides',mha:'MHA',gqa:'GQA',mqa:'MQA',mla:'MLA',full:'Causal',win:'Causal, last 4 words',relu:'ReLU',gelu:'GELU',swiglu:'SwiGLU',moe:'Experts (MoE)',one:'One',tied:'Tied',untied:'Separate'}
-const SG={pos:['Position',['rope','learned','sin','alibi','rel','nope']],loop:['Block runs',['l1','l2','l3']],norm:['Type',['rms','ln']],place:['Placement',['pre','post','sand']],attn:['Type',['mha','gqa','mqa','mla']],range:['Mask',['full','win']],ffn:['Activation',['relu','gelu','swiglu']],nets:['Networks',['one','moe']],tie:['Table',['tied','untied']]}
-/* one plain line per option, shown in the simple view */
-const HINT={l1:'The usual design. The rows go through each block once.',l2:'Looped. The same weights run a second time, with a message from the first pass.',l3:'Looped, as in Inkling 2 Mini. More thinking steps, with almost no extra weights to store.',rel:'Happens inside attention, in every block. Each head learns which distances to favor.',rope:'Rotary position embedding. Happens inside attention, in every block. Turns the queries and keys, and leaves the rows alone.',learned:'Added to the rows once, before the first block. Each place has its own trained row.',sin:'Added to the rows once, before the first block. Each place has a fixed wave pattern.',alibi:'Happens inside attention, in every block. Lowers the match for words further away.',nope:'Gives no direct hint about word order.',
-rms:'Only evens out the size. Most newer models use it.',ln:'Also centers the numbers around zero. Older models use it.',pre:'Evens out the copy that goes into each step.',post:'Evens out the result after each step, as in the 2017 original.',sand:'Evens out both what goes in and what comes out. Also called sandwich norm.',
-mha:'Multi-head attention. Every head keeps its own keys and values.',gqa:'Grouped-query attention. Heads share keys and values in small groups, so there is less to store.',mqa:'Multi-query attention. All heads share one set of keys and values.',mla:'Multi-head latent attention. Only a compressed summary of each word is stored, and each head rebuilds its own keys and values from it.',full:'Each word sees itself and every earlier word, never a later one.',win:'Also called a sliding window. Each word sees only itself and the three before it. Cheaper, but it can miss things.',
-relu:'Blocks every negative number.',gelu:'Like ReLU with a softer edge.',swiglu:'Learns a gate for every number: how much should get through?',one:'Every word goes through the same feed-forward network.',moe:'Mixture of experts. Several small networks, each using the activation above, and here only two work on each word.',tied:'Uses the same word table for reading and writing.',untied:'Learns a second word table just for writing.'}
-const SWAP={looping:['loop'],position:['pos'],norm:['norm','place'],attention:['attn','range','pos'],'feed-forward':['ffn','nets'],'output-head':['tie']}
-const DEEP={tokens:[['tokens','See how real tokenizers cut words']],embedding:[['tensor','What is a tensor?']],position:[['position','Compare position methods']],norm:[['norm-placement','See what placement changes']],attention:[['attention','See how heads share keys and values'],['position','Compare position methods']],sampling:[['sampling','Compare ways to pick']]}
-const PAP={embedding:['w2v'],norm:{rms:['rms'],ln:['ln']},residual:['res'],softmax:['aiayn','kd'],'output-head':['tie']}
-/* the feed-forward layer is an MLP; the activation is one part inside it */
-const ACT={relu:'The activation: ReLU',gelu:'The activation: GELU',swiglu:'The activation, with a gate: SwiGLU',moe:'Many MLPs: mixture of experts'}
-const MLP=()=>`<b>The MLP.</b> Learned tables of weights with an activation in between. The way in changes the row from 8 numbers to ${S.nets=='moe'?'6 inside each expert here. Real experts are often narrower than the row too: in DeepSeek-V3 they go from 7,168 numbers to 2,048':'12 here, and to 4 times as many in GPT-2'}. The way out brings it back to 8. Every word goes through the same tables, on its own. ${S.ffn=='swiglu'?'Multiplying by a gate is what makes the extra layer worth having: without the gate, the tables would collapse into a single one.':'The activation is what makes the extra layer worth having: without it, the tables would collapse into a single one.'}</p><p><b>${ACT[S.nets=='moe'?'moe':S.ffn]}.</b> `
-/* everyday comparisons; [text] or [text, [[model word, everyday word], ...], where it stops working] */
-const LIKE={tokens:['Like barcodes in a store. The register does not read “apple”, it scans a number and looks that up.'],
-embedding:['Like coordinates on a map. A city’s name says nothing about where it is, but its coordinates do. Here, words used in similar ways end up near each other. A map needs 2 numbers, this toy uses 8, and Llama 3 8B uses 4,096.'],
-position:['Like seat numbers printed on tickets. The ticket still says who you are, and now also where you sit.'],
-norm:['Like evening out the volume between songs. The tune stays the same, but nothing is too loud or too quiet for the next step.'],
-attention:['Like using a search engine.',[['Query','what you type in the search box'],['Key','the title of each page, checked against your search'],['Value','what the page actually says'],['Head','one search. Four heads run four different searches at once']],'One difference: it does not open just the best page. It takes a little from every page it is allowed to see, and more from better matches.'],
-looping:['Like proofreading. The same reader goes through the text again, starting from the original page each time, with notes from the last read.',[['Same weights','the same reader'],['Starting rows','the original page'],['Message','the notes from the last read'],['Gate','how much to trust those notes']]],
-residual:['Like suggested changes in a shared document. The draft stays, and each step only adds its edits on top.'],
-relu:['Like a one-way valve. Positive numbers flow through, negative ones are stopped.'],gelu:['Like a one-way valve that closes softly, so a little can still leak back.'],
-swiglu:['Like a mixing board.',[['Value','the sound on each channel'],['Gate','the slider that sets how much of it you hear']],'The model learns both: what to play, and when to turn it up.'],
-moe:['Like the front desk at a hospital. The receptionist looks at each patient and sends them to two of the specialists. Nobody has to see every doctor. Unlike doctors, the experts are not given subjects. The model works out the split during training.',[['Router','the receptionist'],['Expert','a specialist'],['Percentages','whose advice counts for more']]],
-'output-head':['Like checking which city you are heading for. After all the edits, the row for the last word has moved somewhere new. Which known word points the same way?'],
-softmax:['Like cutting a pie by score. The higher the score, the bigger the slice, and a small lead earns a much bigger one. All the slices together make 100%.'],
-sampling:['Like a raffle. If a word has a 90% chance, it holds 90 of the 100 tickets. It usually wins, but not always.']}
-/* ---------- PyTorch for the current design; also the snippets in the code view ---------- */
-function pyParts(s){const o={}
-o.norm=s.norm=='rms'?`# RMSNorm: rescale to typical size 1, then a learned gain
-def Norm(d):
-    return nn.RMSNorm(d)`:`# LayerNorm: center, rescale, then a learned gain and shift
-def Norm(d):
-    return nn.LayerNorm(d)`
-o.pos={rope:`def rope(x):  # x: batch, heads, tokens, head_dim
-    T, d = x.shape[-2:]
-    freq = 10000 ** (-torch.arange(0, d, 2, device=x.device) / d)
-    angle = torch.arange(T, device=x.device)[:, None] * freq
-    a, b = x[..., 0::2], x[..., 1::2]
-    turned = (a * angle.cos() - b * angle.sin(), a * angle.sin() + b * angle.cos())
-    return torch.stack(turned, -1).flatten(-2)`,
-alibi:`def alibi(H, T, device):  # one slope per head, penalty grows with distance
-    slope = 2.0 ** (-8 * torch.arange(1, H + 1, device=device) / H)
-    p = torch.arange(T, device=device)
-    return -slope[:, None, None] * (p[:, None] - p[None]).clamp(min=0)`,
-learned:`# in Model.__init__
-self.pos = nn.Embedding(cfg.ctx, cfg.d)
-# in Model.forward
-x = x + self.pos(torch.arange(T, device=ids.device))`,
-sin:`def sinusoid(T, d, device):
-    p = torch.arange(T, device=device)[:, None]
-    freq = 10000 ** (-torch.arange(0, d, 2, device=device) / d)
-    return torch.stack(((p * freq).sin(), (p * freq).cos()), -1).flatten(-2)`,rel:`# in Attention.__init__: a learned bias for every distance, per head and per word
-self.rel = nn.Linear(cfg.d, cfg.heads * 16, bias=False)
-self.table = nn.Parameter(torch.randn(16, cfg.ctx) * 0.02)
-# in Attention.forward
-bias = self.rel(x).view(B, T, self.H, 16).transpose(1, 2) @ self.table[:, :T]
-back = (torch.arange(T)[:, None] - torch.arange(T)).clamp(min=0)
-score = score + bias.gather(-1, back.expand(B, self.H, T, T))`,nope:'# no position code: the causal mask is the only hint of order'}[s.pos]
-const mla=s.attn=='mla',kv={mha:'cfg.heads',gqa:'cfg.kv_heads',mqa:'1'}[s.attn],win=s.range=='win'
-o.attn=`class Attention(nn.Module):
-    def __init__(self, cfg):
-        super().__init__()
-        self.H, self.hd = cfg.heads, cfg.d // cfg.heads
-        self.q = nn.Linear(cfg.d, cfg.d, bias=False)
-${mla?`        # DeepSeek also keeps a small separate RoPE part; left out here
-        self.down = nn.Linear(cfg.d, cfg.latent, bias=False)
-        self.k = nn.Linear(cfg.latent, cfg.d, bias=False)
-        self.v = nn.Linear(cfg.latent, cfg.d, bias=False)`:`        self.kv = ${kv}
-        self.k = nn.Linear(cfg.d, self.kv * self.hd, bias=False)
-        self.v = nn.Linear(cfg.d, self.kv * self.hd, bias=False)`}
-        self.o = nn.Linear(cfg.d, cfg.d, bias=False)
-${win?'        self.window = cfg.window\n':''}${s.pos=='rel'?`        self.rel = nn.Linear(cfg.d, cfg.heads * 16, bias=False)
-        self.table = nn.Parameter(torch.randn(16, cfg.ctx) * 0.02)
-`:''}
-    def forward(self, x):
-        B, T, _ = x.shape
-        split = lambda t: t.view(B, T, -1, self.hd).transpose(1, 2)
-${mla?`        c = self.down(x)  # the only thing a KV cache would need to store
-        q, k, v = split(self.q(x)), split(self.k(c)), split(self.v(c))`:`        q, k, v = split(self.q(x)), split(self.k(x)), split(self.v(x))
-${s.attn=='mha'?'':`        k, v = (t.repeat_interleave(self.H // self.kv, 1) for t in (k, v))  # share
-`}`.trimEnd()}
-${s.pos=='rope'?'        q, k = rope(q), rope(k)\n':''}        score = q @ k.transpose(-2, -1) / self.hd ** 0.5
-${s.pos=='alibi'?'        score = score + alibi(self.H, T, x.device)\n':s.pos=='rel'?`        # learned bias for each head, word and distance
-        bias = self.rel(x).view(B, T, self.H, 16).transpose(1, 2) @ self.table[:, :T]
-        p = torch.arange(T, device=x.device)
-        back = (p[:, None] - p).clamp(min=0)
-        score = score + bias.gather(-1, back.expand(B, self.H, T, T))
-`:''}        see = torch.ones(T, T, dtype=torch.bool, device=x.device).tril()
-${win?'        see = see.triu(1 - self.window)\n':''}        share = score.masked_fill(~see, float('-inf')).softmax(-1)
-        return self.o((share @ v).transpose(1, 2).reshape(B, T, -1))`
-const glu=`    def __init__(self, cfg):
-        super().__init__()
-        self.value = nn.Linear(cfg.d, cfg.hidden, bias=False)
-        self.gate = nn.Linear(cfg.d, cfg.hidden, bias=False)
-        self.out = nn.Linear(cfg.hidden, cfg.d, bias=False)
-
-    def forward(self, x):
-        return self.out(F.silu(self.gate(x)) * self.value(x))`
-const plain=`    def __init__(self, cfg):
-        super().__init__()
-        self.widen = nn.Linear(cfg.d, cfg.hidden, bias=False)
-        self.narrow = nn.Linear(cfg.hidden, cfg.d, bias=False)
-
-    def forward(self, x):
-        return self.narrow(F.${s.ffn}(self.widen(x)))`,net=s.ffn=='swiglu'?glu:plain
-o.ffn=s.nets=='moe'?`class Expert(nn.Module):
-${net}
-
-
-class FeedForward(nn.Module):
-    def __init__(self, cfg):
-        super().__init__()
-        self.router = nn.Linear(cfg.d, cfg.experts, bias=False)
-        self.experts = nn.ModuleList(Expert(cfg) for _ in range(cfg.experts))
-        self.top = cfg.top
-
-    def forward(self, x):
-        score, pick = self.router(x).topk(self.top, -1)
-        share, out = score.softmax(-1), torch.zeros_like(x)
-        for e, expert in enumerate(self.experts):
-            *where, slot = (pick == e).nonzero(as_tuple=True)
-            where = tuple(where)
-            if slot.numel():
-                out[where] += share[(*where, slot)][:, None] * expert(x[where])
-        return out`:`class FeedForward(nn.Module):
-${net}`
-const pl=s.place
-o.block=`class DecoderBlock(nn.Module):
-    def __init__(self, cfg):
-        super().__init__()
-        self.attn, self.ffn = Attention(cfg), FeedForward(cfg)
-        self.norm1, self.norm2 = Norm(cfg.d), Norm(cfg.d)
-${pl=='sand'?'        self.norm3, self.norm4 = Norm(cfg.d), Norm(cfg.d)\n':''}
-    def forward(self, x):
-${pl=='pre'?`        x = x + self.attn(self.norm1(x))
-        x = x + self.ffn(self.norm2(x))`:pl=='post'?`        x = self.norm1(x + self.attn(x))
-        x = self.norm2(x + self.ffn(x))`:`        x = x + self.norm3(self.attn(self.norm1(x)))
-        x = x + self.norm4(self.ffn(self.norm2(x)))`}
-        return x`
-const LN=+s.loop.slice(1)
-o.loop=LN<2?`# in Model.forward
-for block in self.blocks:
-    x = block(x)`:`# in Model.__init__: both gates start closed
-self.forget = nn.Parameter(torch.zeros(cfg.d))
-self.let_in = nn.Parameter(torch.zeros(cfg.d))
-# in Model.forward
-for block in self.blocks[:a]:  # before the loop
-    x = block(x)
-start = x
-for i in range(self.passes):
-    if i:  # restart, plus a message from the last pass
-        message = F.rms_norm(x, x.shape[-1:])
-        x = (1 - self.forget.tanh()) * start + self.let_in.tanh() * message
-    for block in self.blocks[a:b]:  # same weights every pass
-        x = block(x)
-for block in self.blocks[b:]:  # after the loop
-    x = block(x)`
-o.head=s.tie=='tied'?`# in Model.__init__: reuse the embedding table
-self.head.weight = self.embed.weight
-# in Model.forward
-logits = self.head(x)`:`# in Model.__init__: a second table, just for output
-self.head = nn.Linear(cfg.d, cfg.vocab, bias=False)
-# in Model.forward
-logits = self.head(x)`
-o.emb=`# in Model.__init__
-self.embed = nn.Embedding(cfg.vocab, cfg.d)
-# in Model.forward
-x = self.embed(ids)  # batch, tokens -> batch, tokens, d`
-o.res=`# in DecoderBlock.forward
-${o.block.split('def forward(self, x):\n')[1].split('\n        return')[0].replace(/^ {8}/gm,'')}`
-o.tok=`import tiktoken
-enc = tiktoken.get_encoding("gpt2")
-ids = enc.encode("The cat sat because it was")`
-o.soft='probs = (logits[:, -1] / temperature).softmax(-1)  # last position only'
-o.samp=`next_id = torch.multinomial(probs, 1)
-ids = torch.cat([ids, next_id], 1)  # and run the model again`
-return o}
-function pyFile(s,base){const o=pyParts(s),r=REAL[base],abs=s.pos=='learned'||s.pos=='sin'
-return`"""Decoder-only transformer, exported from "What makes an LLM?".
-Started from ${r.n}. Sizes below are small enough for a laptop.
-The real ${r.n}: d=${r.d}, layers=${r.L}, heads=${r.H}, vocab=${r.V}.
-${base=='ds'?'Simplified: the real model has 3 dense layers first, then 256 experts (8 used\nper token) plus 1 shared expert, and sigmoid routing.\n':base=='gpt2'?'Linear layers have no biases here; the ones in GPT-2 do.\n':base=='ink'?'Simplified: the real model mixes the loop message into every looped layer with\nword-dependent gates, has 1 full-attention layer in every 6, and adds attention\nresiduals, short convolutions and an output gate, all left out here.\n':'Rotary base is 10000 as in the RoPE paper; Llama 3 uses 500000.\n'}"""
-from dataclasses import dataclass
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-
-@dataclass
-class Config:
-    vocab: int = 1000
-    ctx: int = 256
-    d: int = 256
-    layers: int = 4
-    heads: int = 8
-    hidden: int = ${s.ffn=='relu'||s.ffn=='gelu'?1024:704}
-${s.attn=='gqa'?'    kv_heads: int = 2\n':''}${s.attn=='mla'?'    latent: int = 64\n':''}${s.range=='win'?'    window: int = 64\n':''}${s.nets=='moe'?'    experts: int = 8\n    top: int = 2\n':''}${s.loop!='l1'?`    passes: int = ${s.loop.slice(1)}  # times the middle half of the layers runs
-`:''}
-
-${o.norm}
-
-
-${s.pos=='rope'||s.pos=='alibi'||s.pos=='sin'?o.pos+'\n\n\n':''}${o.attn}
-
-
-${o.ffn}
-
-
-${o.block}
-
-
-class Model(nn.Module):
-    def __init__(self, cfg):
-        super().__init__()
-        self.embed = nn.Embedding(cfg.vocab, cfg.d)
-${s.pos=='learned'?'        self.pos = nn.Embedding(cfg.ctx, cfg.d)\n':''}        self.blocks = nn.ModuleList(DecoderBlock(cfg) for _ in range(cfg.layers))
-${s.place=='post'?'':'        self.norm = Norm(cfg.d)\n'}        self.head = nn.Linear(cfg.d, cfg.vocab, bias=False)
-${s.loop!='l1'?`        self.passes, self.core = cfg.passes, (cfg.layers // 4, cfg.layers - cfg.layers // 4)
-        self.forget = nn.Parameter(torch.zeros(cfg.d))  # both gates start closed
-        self.let_in = nn.Parameter(torch.zeros(cfg.d))
-`:''}        for p in self.parameters():
-            if p.dim() > 1:
-                nn.init.normal_(p, std=0.02)
-${s.tie=='tied'?'        self.head.weight = self.embed.weight\n':''}
-    def forward(self, ids):
-        B, T = ids.shape
-        x = self.embed(ids)
-${s.pos=='learned'?'        x = x + self.pos(torch.arange(T, device=ids.device))\n':s.pos=='sin'?'        x = x * x.shape[-1] ** 0.5 + sinusoid(T, x.shape[-1], ids.device)\n':''}${+s.loop.slice(1)<2?`        for block in self.blocks:
-            x = block(x)`:`        a, b = self.core
-`+o.loop.split('# in Model.forward\n')[1].replace(/^/gm,'        ')}
-        return self.head(${s.place=='post'?'x':'self.norm(x)'})
-
-
-if __name__ == "__main__":
-    cfg = Config()
-    model = Model(cfg)
-    ids = torch.randint(cfg.vocab, (2, 32))
-    print(model(ids).shape, sum(p.numel() for p in model.parameters()))
-`}
-/* weights for the starting models, trained ahead of time with Toy.train, ×1000 */
-const PRE={"learned,ln,pre,mha,full,gelu,tied,l1,one":"1717,475,-102,-372,-413,-821,407,411,1235,-1181,235,-792,-61,-218,-782,438,118,-847,-410,71,3,-846,-658,1180,682,-916,334,358,-726,-384,-469,824,568,-845,-1591,700,334,-303,-232,-268,1069,-67,-1441,1458,283,157,-30,326,996,-468,-1259,660,991,-42,326,370,150,344,-1899,834,566,2049,647,213,-625,-120,266,-279,603,1483,-853,-494,758,-126,-42,111,372,-527,-1338,-1415,-596,-235,-237,853,307,-1225,1130,-1198,-11,604,1021,-1790,-1590,-153,1165,-568,-1030,774,8,-883,-55,-1275,1269,-709,608,477,593,289,301,129,-574,23,-186,-186,-242,149,258,748,-133,-399,268,-679,-1210,412,-355,1411,907,-12,-577,242,-185,-611,87,77,-499,143,467,844,-781,471,767,-283,-115,-112,-17,-142,189,-379,-138,-474,371,-128,547,378,545,-414,102,573,1591,545,449,454,-225,704,454,-64,184,-228,126,-298,-168,142,-990,-844,547,187,-122,409,-517,82,445,71,-145,-101,101,-321,-69,694,228,-292,15,103,432,-456,-516,81,1173,-573,-513,-566,84,769,1,218,140,72,-289,-370,117,648,-582,-829,619,574,-162,-29,241,510,-381,-486,795,-421,517,-189,-195,570,211,622,-84,160,-569,-554,-7,59,-626,19,397,263,222,80,-20,-501,-88,328,-673,136,-291,-183,-96,-273,-618,-394,410,780,-1,179,-175,193,1054,-463,-838,-187,514,-40,136,87,-291,-202,121,763,-542,-359,95,-267,-46,-147,-526,-513,457,176,591,497,-68,-433,301,67,-574,144,-7,328,-363,-504,182,34,323,-342,-1088,-56,-565,-27,-180,-440,-672,-680,-145,-112,513,-359,-444,-357,1206,155,-389,733,18,316,356,100,273,888,128,-460,181,360,-443,26,-421,80,257,220,-116,778,-253,-198,489,-590,4,508,-370,379,-803,702,719,49,-869,137,442,-228,-63,271,220,282,814,-1067,-44,-162,-561,238,-2,136,-642,-353,364,-271,260,442,958,31,-829,-58,-416,53,-586,23,72,-1090,5,-175,227,156,-190,104,-898,-154,-482,217,-189,-179,-749,-412,851,266,31,1057,-484,-1344,-572,669,-175,643,-206,888,1017,-335,-664,107,784,-280,1116,-40,-41,-528,439,-279,299,-1031,-414,-815,-555,447,-609,-1165,351,232,4,-310,-1267,-494,-118,-765,-1094,788,-293,-430,271,-565,-583,-118,695,-711,482,1428,9,-349,271,-652,-878,-312,-441,-1084,34,-453,-369,73,446,-364,-227,774,894,-308,112,173,-721,-534,174,-156,105,-154,-1231,-840,102,740,414,-579,-367,-311,-92,47,1125,870,-260,276,-663,269,-3,304,434,848,-179,-1022,246,-511,530,1023,108,-41,74,468,-505,-544,-170,167,-638,519,-329,-521,975,-89,-66,-99,-24,1405,-160,-389,454,96,-188,694,-8,376,561,20,362,290,-247,-476,-1404,-1359,-282,-355,509,-667,-384,508,-120,217,-80,-232,-775,710,228,-489,151,451,161,435,-98,176,-259,578,-542,338,-39,-755,-94,197,356,142,-810,657,-401,226,-101,-730,-61,-799,-761,-218,453,592,-717,-34,-325,-1204,-346,510,722,-258,-706,697,502,-718,502,-530,-306,640,-1452,233,361,451,376,126,-364,-680,225,46,603,431,33,-687","rope,rms,pre,gqa,full,swiglu,untied,l1,one":"2084,695,-517,-273,-505,-154,-240,-703,535,-226,358,-1289,-464,-632,-186,-400,70,-32,136,-808,194,259,-857,138,-66,-680,627,219,-441,-929,-373,6,-494,-92,-433,-231,-331,-335,-378,-286,136,832,-1103,1132,123,-15,-870,886,-255,85,-239,300,1558,-250,-176,374,-286,855,-634,1380,547,894,858,10,-316,-1287,-208,-467,472,620,-508,188,233,-48,-234,-254,-97,-829,194,-747,-11,-10,-16,10,19,-2,27,65,16,26,23,33,62,-29,2,54,15,4,16,-11,32,-8,-17,-29,324,604,731,684,455,340,-90,-529,20,530,-195,-45,488,-31,725,-635,579,-402,-409,310,-515,1254,-31,420,48,587,49,-601,-247,-543,152,-259,31,180,-602,341,357,481,-440,48,-27,254,-102,-41,-530,-131,-406,-351,225,196,347,-453,84,298,1175,416,216,234,-77,684,296,-150,-185,-179,-320,153,-46,423,-509,-801,129,6,-32,423,-564,-68,447,-335,-199,404,371,-154,402,462,143,-217,401,-27,687,-611,-510,253,850,-350,120,-124,-424,202,269,-200,145,-57,-335,-528,311,717,-400,-258,717,946,218,337,351,250,40,-181,646,238,558,-176,-106,533,232,144,215,108,-121,-34,196,-95,-589,314,-94,602,43,345,109,-333,-751,-93,-481,114,-66,-281,-756,235,-319,-273,206,357,-836,165,-577,667,753,-398,-259,-666,303,-411,414,107,-275,-195,468,95,-253,-412,-282,174,-427,1,-299,-417,212,-184,534,546,-33,-494,453,127,-102,-157,-550,212,-261,-82,366,-80,362,-538,-1371,-90,-235,217,-353,-459,130,-181,-251,-354,257,-75,-578,-446,962,81,105,287,-15,460,326,51,128,787,309,-736,-462,483,-265,799,-628,-299,388,118,136,137,-350,-400,843,-1126,471,629,-689,361,-589,630,320,474,-827,298,666,-553,45,523,-207,916,386,-1065,-116,-437,550,338,608,-368,-181,-286,35,142,280,555,315,72,-355,-104,-596,-213,-159,-471,-658,-973,199,-488,866,474,455,-226,-531,-774,-61,1013,-897,432,-467,68,293,566,-324,613,-533,-732,-156,-538,220,-137,-372,1026,274,80,-323,-47,818,-586,332,-534,-10,-293,450,-26,-355,-661,-494,-730,-543,795,181,-508,317,219,-81,-1016,-1079,-1439,-209,-631,-341,447,33,-235,-326,-1045,136,851,730,-520,-256,1411,742,-62,46,-469,-714,-521,-655,-641,-294,498,-640,597,671,-803,-83,158,292,50,329,180,42,-576,598,-449,710,124,-459,-304,410,-40,419,-498,223,-392,-811,138,-3,637,494,-97,-288,-249,-40,-326,641,981,38,-1494,373,29,867,354,574,-61,-555,-251,-132,-627,99,428,-734,338,-789,-18,792,192,13,-97,20,190,342,-811,1177,-384,-623,557,994,736,250,-27,764,362,-445,65,-1769,-728,357,967,-388,-174,197,545,6,-316,-290,-334,-480,901,98,-877,743,558,439,519,-266,288,-602,691,-276,767,-276,-64,442,485,229,83,-700,318,-426,-371,-30,-394,-417,-1509,-292,-64,-92,-18,-33,336,-17,-813,-243,708,785,-345,-157,987,370,-528,173,123,-647,-462,-433,283,-320,-102,876,-376,719,179,442,408,207,-26,96,-939,963,111,-11,6,-223,-204,517,-966,752,234,117,745,59,-332,914,-768,48,-1203,676,-324,106,-401,1170,-251,139,-1290,892,152,-209,-717,636,-16,114,-902,1028,90,58,-651,946,104,-514,-296,-492,1593,1014,-1278,-249,-387,-1509,456,1204,300,521,-302,6,191,-1272,-1218,-478,-774,-590,156,-611,586,544,967,-397,611,170,904,-187,1023,-781,335,-324,-1390,536,1588,-509,80,-229,1714,-490,-254,-1157,-487,-125,-307","rope,rms,pre,mla,full,swiglu,untied,l1,moe":"2459,159,-558,188,-737,119,102,-183,326,-433,-442,-1478,-147,-397,357,-205,-168,-268,-326,-742,-47,10,-586,453,228,-855,-57,234,175,-644,-527,-41,-426,-315,-722,429,-344,22,-402,-495,466,687,-1339,1467,128,-37,-866,567,196,743,297,728,1177,325,-984,-31,-343,548,-625,1357,705,1458,1241,17,237,-798,268,-445,505,741,-419,300,322,74,-54,-271,74,-897,-232,-288,-25,8,0,4,4,7,15,75,0,33,10,52,74,-34,-18,41,6,10,36,3,30,1,-11,-20,223,1002,406,1013,530,312,-617,-81,213,-180,-904,-72,635,746,-220,-130,829,-494,-153,-308,-250,1220,875,-127,192,-196,40,-715,-730,-845,496,-248,504,73,-174,-77,212,576,692,17,187,33,366,-372,-614,-184,510,-645,484,2,58,-601,169,344,1317,-76,353,-80,264,351,217,-268,673,-542,-184,112,-46,342,-1083,-946,5,-282,127,311,-526,17,64,-152,-195,241,483,401,518,624,219,104,371,-209,832,-823,-503,177,896,-403,185,-325,67,400,187,-517,342,-68,-144,-360,275,1189,-229,-589,883,1303,757,-422,308,557,-19,-531,689,236,917,-546,-457,304,-105,284,382,213,292,154,-391,-566,-402,78,163,772,-6,277,261,-716,-529,497,-394,155,175,-103,-412,-264,-741,56,350,577,-808,149,-422,397,687,-326,-572,-507,492,-365,156,146,-597,125,298,339,-40,-58,-96,-218,-116,251,-572,-617,350,-74,123,475,25,-398,111,249,149,321,-299,600,-285,133,320,-39,82,-415,-751,315,-468,-317,78,-438,-428,-533,-221,417,287,11,-137,-77,356,17,-208,316,237,168,863,-223,141,917,84,-490,1,136,-850,608,-371,-98,607,0,-244,409,-360,-395,711,-638,167,469,-366,153,-1119,425,546,8,-833,142,493,-122,-239,566,-150,124,714,-1048,218,-499,232,-450,267,-218,-736,-281,191,-103,188,433,-104,94,-642,547,-778,-115,104,-136,-52,-1266,776,-341,400,215,-340,-358,-1483,441,-324,693,-439,358,-500,-602,609,668,-129,571,-112,-814,-139,-211,-18,404,-242,1005,215,-334,-603,429,257,-441,677,-976,-60,-636,288,-271,195,-948,18,-1264,-283,-140,-594,-513,-191,-172,122,-1206,-922,-1437,-490,-287,-1397,594,-48,62,342,-78,313,945,958,-828,437,1535,552,596,-370,-397,-878,-880,-664,-938,-164,-122,-415,-470,207,-1056,-249,-199,1234,223,241,-193,26,-367,-256,107,992,226,-558,-493,452,348,93,-417,383,-81,94,-373,547,940,214,279,-977,135,-822,302,148,159,-268,-731,-585,-589,697,463,-218,23,-264,182,-332,-277,602,-277,-210,703,-512,-81,218,131,-396,346,364,160,155,-1004,1236,-230,10,-34,1092,492,217,-338,231,-389,-311,-350,-1029,-705,-27,264,750,-179,-683,258,-231,30,414,695,-1345,918,343,-538,747,-136,746,24,289,-26,-468,402,-454,26,-256,-382,-263,-392,199,532,-416,291,-23,-208,-709,-120,-334,-713,-1029,-557,510,333,-48,-815,494,-1076,400,178,431,-738,-769,-116,765,-49,370,-135,-198,554,-351,-305,64,930,-32,-225,61,734,-666,-217,457,-118,100,-560,-75,-777,-428,84,-408,301,191,-16,255,250,-299,1017,8,-187,9,-256,-444,-686,85,-685,-210,144,1399,-164,494,62,739,-569,490,-263,-29,-100,71,289,880,-535,-85,297,631,148,-52,-961,35,820,-85,-853,528,-215,-712,-75,980,-156,-110,-309,194,79,-1091,-272,306,52,-1137,-1,286,-199,-239,3,-25,-119,-783,726,308,981,-239,-227,-155,-628,333,523,177,-439,12,1045,75,149,-411,-129,-156,244,265,-186,-730,934,-356,-146,-444,346,473,192,356,-77,-345,371,996,-32,-1,204,315,98,-511,451,30,-472,-501,-20,-57,1219,-813,388,-146,404,-57,507,-74,298,254,307,-917,-389,124,-301,393,49,-56,945,351,463,617,122,134,-78,22,771,-324,-965,679,569,-23,632,426,350,-380,-755,-300,-780,247,-650,165,-383,-200,842,166,-16,185,401,259,-122,-280,-147,-375,1275,488,9,220,204,491,343,-713,-1597,341,602,62,575,797,249,-573,146,-92,32,71,352,256,-239,607,28,158,-732,166,30,448,80,-710,664,-96,318,52,30,-912,725,-541,-153,233,-232,269,30,517,-375,556,377,-576,53,391,179,-117,704,-373,89,-192,-453,-332,30,625,455,1035,280,301,-367,-367,-49,-211,-539,-452,-311,-558,-91,597,32,781,1,-1081,-502,266,-322,267,279,-664,-500,-122,-435,-555,680,-978,815,179,-759,-127,135,398,-555,138,379,357,-419,-77,-299,-870,674,83,104,-992,124,-354,617,75,291,457,-67,19,-155,718,38,-48,401,-62,700,-192,-1418,55,-399,-398,-57,915,-383,-296,294,634,124,-245,803,446,-252,-1075,325,28,43,-810,-670,-56,-502,541,461,559,163,139,106,-896,-779,-582,-184,-625,25,-98,438,-441,-109,347,-61,-672,755,174,62,206,379,-415,-137,805,626,-532,-61,-49,391,97,-219,179,657,-766,123,-578,339,-135,684,1011,199,-582,137,429,-41,305,-217,-370,-158,-632,-523,591,528,-261,237,77,-170,-363,-491,1125,528,-520,96,-95,-341,-306,-494,1147,513,-250,-207,256,684,-67,1561,630,418,-1748,-329,-1380,-449,-87,593,588,1184,1005,-520,277,279,1252,-1376,1091,724,-632,-136,-280,933,1186,-361,-520,-823,941,491,103,48,-55,475,-1232,-303,380,-1198,-585,-503,439,-966,-61,-741,482,813","rel,rms,pre,gqa,win,swiglu,untied,l3,moe":"1779,147,-182,-292,-631,-705,344,240,-117,-609,266,-1313,-335,332,-101,-328,-445,-373,-80,-59,187,-41,-607,134,186,-35,448,242,-270,-325,-1137,-130,168,-566,-520,82,454,-105,-331,-442,601,10,-1037,399,564,123,-692,716,100,-243,-184,-412,1555,144,-291,-254,-377,457,-1203,1399,245,1456,1222,-54,519,-468,87,-232,565,786,-283,447,287,197,-359,-23,-55,-522,-320,-739,-21,1,-6,7,9,4,20,72,6,32,15,46,70,-33,-11,46,10,9,30,-2,31,-2,-14,-24,318,611,624,1182,510,856,-53,-448,100,-94,-54,-47,382,793,758,-648,652,-367,-294,-408,-481,923,736,279,76,75,230,132,-735,-667,-240,-358,211,222,-569,142,216,584,-417,336,31,133,154,-345,-892,-275,-452,-318,188,-116,271,-656,-326,214,1006,245,323,105,-36,230,-201,-332,82,-380,-249,466,-30,283,-1001,-197,-245,-265,66,269,-140,-172,-14,106,-252,-39,336,75,444,756,103,-126,139,-120,458,-323,-611,-58,903,-396,240,-272,-560,443,-54,-307,-174,-26,-349,-102,214,575,-325,-477,800,891,262,84,436,197,198,-344,492,160,509,-221,-140,674,288,357,-55,200,-231,-294,98,-109,-157,-223,205,438,-178,368,44,-391,-315,-68,-371,-193,-29,183,-348,100,-802,-670,-42,667,-180,-529,-477,389,450,134,-932,-349,818,-544,36,284,-242,129,236,362,-14,-426,178,270,-512,86,-482,-848,-326,369,385,811,-197,-4,532,498,97,61,-233,564,-40,223,462,-5,-23,-348,-1246,511,-618,54,82,-829,-598,-406,-400,91,734,-656,-810,-31,591,412,9,127,-209,375,84,-22,237,1255,-177,-79,-120,-194,-771,552,-321,-165,213,-14,-108,577,-345,-11,689,-340,459,569,-282,-128,-848,512,-434,-353,-430,372,-44,-249,-183,13,-46,646,813,-863,194,35,-120,-56,-168,-405,43,-354,571,-60,327,121,765,-295,-38,162,-591,-113,-760,-652,-124,-888,-152,248,92,249,359,-80,-708,-473,-631,919,34,-87,-737,-118,1011,-40,-502,1059,-49,-422,135,-320,-60,454,-255,900,309,320,260,-108,537,-92,303,-653,-64,-171,887,50,223,-925,-432,-419,-52,324,203,-1147,-565,349,-317,-48,-1265,-1886,-610,-1075,43,995,-189,484,-578,-473,-406,281,1105,-759,-726,898,359,719,-267,-220,-1175,-208,-448,-849,29,520,-194,300,172,-1195,3,539,485,-463,-57,1,466,-674,540,-59,1025,112,-294,-423,216,127,349,-103,37,-336,-1012,280,978,-43,-226,267,-510,52,-717,443,372,177,-580,-613,503,-656,716,278,384,121,-102,190,-471,27,238,381,-394,587,-695,-1,622,420,-246,585,116,335,-274,-1253,773,-181,-171,-54,-68,621,840,-17,139,-429,270,314,-1417,-1183,-780,196,422,45,-245,470,-43,228,498,-18,-1121,77,-511,-603,318,648,318,-51,15,77,-1166,919,-266,-231,346,33,-431,305,252,177,-813,129,41,-517,-589,-618,49,-748,-584,103,-398,204,-883,-675,-691,-162,-689,385,415,-176,-237,636,184,-523,190,-160,-354,-9,-1021,202,-245,799,-281,1,4,374,-164,-67,198,250,79,-409,833,-529,-125,-166,251,277,-554,301,423,898,121,389,188,-707,1028,165,-466,-1001,-531,-921,895,-366,524,-79,-176,-569,-273,-512,398,181,683,520,-453,669,-94,-437,323,-504,-177,-296,-49,-237,-316,485,-43,-1356,661,-138,-400,567,1119,-396,99,-690,321,496,-729,-528,374,98,-725,-608,387,477,-430,726,-453,922,-208,-424,-37,666,-551,372,-306,-556,-229,818,556,-471,-44,1246,147,-350,-656,496,-150,-519,80,-416,-548,481,-482,382,-87,-86,935,-615,45,-281,-189,290,307,-545,-36,-337,434,220,22,1140,41,-807,-14,-322,-843,681,-741,-25,160,350,-258,792,25,158,-72,621,-468,-201,539,233,-453,-678,-207,664,-118,59,-120,963,-590,-444,-913,-521,-437,35,44,309,847,811,350,719,186,-725,-491,-15,287,-764,-834,648,-900,404,113,-1074,513,135,-277,-154,-109,-212,-48,750,256,-94,-685,413,-647,-585,-734,-2265,-563,78,-515,680,441,866,168,-601,672,108,-65,382,940,-632,1060,713,929,105,20,747,-105,41,170,-374,-279,-179,115,-301,-561,753,-430,301,-443,-189,-661,628,193,71,-32,511,-751,-451,849,699,-47,-462,288,-394,-275,564,-410,579,-231,-25,276,419,-344,-170,-640,-389,-903,-544,-965,146,-900,-455,354,-89,1127,688,73,-1010,-21,-402,-112,-584,-205,746,101,-1275,-804,1508,-721,631,-382,-925,128,439,420,-872,742,96,655,260,-971,-97,-1282,462,-211,375,190,-57,-823,61,295,217,324,190,137,114,810,-568,-504,809,-549,1057,-455,-1657,1186,-910,129,478,827,-731,261,-60,271,-815,-351,57,-291,196,-55,626,536,-264,544,-475,-705,-627,799,518,310,-645,357,44,-1042,-769,274,355,-20,-170,489,-306,-861,-382,844,218,-330,-489,636,-572,-491,257,-821,944,120,-61,496,-1037,-598,556,-822,331,-365,-212,319,-217,-967,359,-988,614,932,-616,967,931,1113,-529,662,212,-1017,265,-1196,-879,-407,45,754,1210,1390,941,-407,-255,1280,151,-593,783,-485,23,-1393,-132,77,479,519,-1433,214,234,-390,1590,241,174,-1599,-391,-1147,579,-183,731,1055,606,-254,-449,-23,443,-75,-107,435,46,83,-123,-47,-30,899,83,-217,52,-147,841,29,179,541,-697,-727,414,-224,-697,-379,-485,386,113,300,0,126,262,52,386,98,310,-233,22,580,-62,-115,56,-283,-797,-553,-84,630,-473,427,15,884,63,135,-176,-560,-434,585,-9,425,-403,-324,605,561,-286,-132,-238,314,159,-33,71,-183,-191,78,-247,0,-52,503,-255,172,-964,1,6,-361,936,-232,-337,67,-116,-153,343,77,65,5,32,612,-727,-385,-216,-9,15,-153,992,-107,92,17,16,788,-162,946,186,45,34,-62,341,127,160,-56,113,-169,-178,-265,-129,311,447,-162,-277,277,180"}
-const $=i=>document.getElementById(i),calm=matchMedia('(prefers-reduced-motion:reduce)').matches,esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;')
-let S={base:'llama',...BASE.llama,off:{},lvl:'easy',at:'tok',row:5,head:0,who:'cat',cmp:'',T:1,pass:1}
-/* saved state may be old, partial or damaged: keep only what is valid */
-function clean(v){if(v&&!v.loop)v={...v,loop:'l1'};if(v&&!v.nets)v={...v,nets:v.ffn=='moe'?'moe':'one',ffn:v.ffn=='moe'?'swiglu':v.ffn};if(!v||!BASE[v.base]||!KEYS.every(k=>SG[k][1].includes(v[k])))return S;const n=(x,a,b,d)=>Number.isFinite(x)?Math.min(b,Math.max(a,x)):d;const o={...S,lvl:v.lvl=='code'?'code':'easy',at:String(v.at),pass:Math.round(n(v.pass,1,3,1)),row:Math.round(n(v.row,0,5,5)),head:0,T:n(v.T,.3,3,1),more:!!v.more,off:v.off&&typeof v.off=='object'?{...v.off}:{},who:Toy.PAIR[v.who]?v.who:'cat',cmp:Toy.PAIR[v.cmp]?v.cmp:'',base:v.base,wired:'',head0:''};KEYS.forEach(k=>o[k]=v[k]);return o}
-try{const v=JSON.parse(localStorage.getItem('byo-llm2'));S=clean(v)}catch{}
-let W=null,REC=[],OLD=null,busy=0,wk='',keepStep=null
-const N=6,words=()=>['The',S.who,'sat','because','it','was'],key=()=>KEYS.map(k=>S[k]).join(),cache={}
-const num=v=>v.toLocaleString('en-US'),sg=v=>String(v).replace('-','−'),pct=v=>v>.995?'100%':v>0&&v<.01?'<1%':Math.round(v*100)+'%'
-const sleep=t=>new Promise(r=>setTimeout(r,t))
-/* the weights in W belong to the design in wk; while a new design trains, nothing is redrawn from mismatched parts */
-const ready=()=>wk==key()
-async function build(){const k=key(),me=++busy,on=document.activeElement?.dataset?.set?document.activeElement:null,y=on?.getBoundingClientRect().top;if(!cache[k]&&PRE[k])cache[k]=unpack(S,PRE[k])
- if(!cache[k]){$('ans').textContent='…';$('ans').className='';$('why').textContent='Training your version on nine short sentences';$('st').setAttribute('aria-busy','true')
-  document.querySelectorAll('#st [data-set]').forEach(b=>{const p=S[b.dataset.set]==b.dataset.val;if(p&&b.getAttribute('aria-pressed')!='true')b.parentElement.querySelector('em').textContent='Retraining the toy with this choice…';b.setAttribute('aria-pressed',p)})
-  await sleep(30);let r,t=performance.now()
-  /* a few designs miss with one random start, so try another */
-  for(const seed of[7,11,23,42]){const g=Toy.train({...S,seed,off:{}});while(!(r=g.next()).done)if(performance.now()-t>20){await sleep(0);t=performance.now();if(me!=busy)return}if(S.range=='win'||r.value.L<.2)break}
-  cache[k]=r.value.W}
- if(me!=busy)return;W=cache[k];wk=k;$('st').removeAttribute('aria-busy');go();if(cur=='tensor')render()
- /* keep the clicked option under the pointer when the panel above it changes height */
- if(on&&!dlg.open){const b=document.querySelector(`[data-set="${on.dataset.set}"][data-val="${on.dataset.val}"]`);if(b)scrollBy(0,b.getBoundingClientRect().top-y)}}
-/* redraw without losing keyboard focus */
-function keep(f){const a=document.activeElement,d=a?.dataset||{},q=d.set?`[data-set="${d.set}"][data-val="${d.val}"]`:['go','row','head','pull','base','who','lvl','step','pass'].filter(k=>d[k]).map(k=>`[data-${k}="${d[k]}"]`)[0]||(a?.id&&a!=document.body?'#'+a.id:'');f();if(q&&!dlg.open&&!a.isConnected){const b=document.querySelector(q);(b&&!b.disabled?b:document.querySelector('#st [data-step="1"]'))?.focus({preventScroll:true})}}
-function unpack(s,str){const w=Toy.init(s),a=str.split(',');let i=0;for(const k in w)for(let j=0;j<w[k].d.length;j++)w[k].d[j]=a[i++]/1000;return w}
-/* recompute everything for the current sentence */
-function go(){if(ready())keep(draw)}
-function draw(){const r=[],ids=w=>w.map(t=>Toy.VOC.indexOf(t));Toy.forward(S,W,ids(words()),r);if(S.cmp==S.who)S.cmp='';OLD=null;if(S.cmp){OLD=[];const w=words();w[1]=S.cmp;Toy.forward(S,W,ids(w),OLD)}const LP=Toy.loops(S);S.pass=Math.min(S.pass||1,LP);const here=q=>q.lp?q.lp==Math.max(2,S.pass):!q.ps||q.ps==S.pass;OLD=OLD&&OLD.filter(here);REC=[{k:'tok',id:'tokens'},...r.filter(here)];if(!REC.some(s=>s.k==S.at))S.at=S.at=='loop'?'r2':S.at=='pos'?'attn':REC.find(s=>s.id=='norm')?.k||'emb'
- head();drawMap();stage()}
-const probs=()=>{const z=Array.from(REC.find(s=>s.k=='soft').a.d.slice(5*13,6*13)),m=Math.max(...z),e=z.map(v=>Math.exp((v-m)/S.T)),t=e.reduce((a,b)=>a+b);return e.map(v=>v/t)}
-function head(){if(!ready())return;const p=probs(),i=p.indexOf(Math.max(...p)),right=Toy.PAIR[S.who],pr=p[Toy.VOC.indexOf(right)],ok=Toy.VOC[i]==right&&pr>.5&&!S.off.attn
- $('ans').textContent=Toy.VOC[i];$('ans').className=ok?'':'bad'
- $('why').textContent=S.off.attn?'No word can look back at the animal now, so the answer is the same for all three.':ok?`${pct(pr)} sure.${S.cmp?'':' Swap the animal and watch which numbers change.'}${S.range=='win'&&Toy.loops(S)>1?` “was” cannot see “${S.who}” directly, so the loop has to relay it.`:''}`:S.range=='win'&&!Object.values(S.off).some(Boolean)?`It can only see the last four words, itself included, so “${S.who}” is out of sight. This is a guess, ${pct(p[i])} sure.`:Toy.VOC[i]==right?`Right word, but only ${pct(pr)} sure.`:`It should say “${right}”, but now gives that ${pct(pr)}.`
- const b=BASE[S.base],ch=KEYS.filter(k=>S[k]!=b[k]).map(k=>k=='place'?`norm ${SV[S[k]].toLowerCase()}`:k=='nets'?(S.nets=='moe'?'experts':'one network'):k=='loop'?(S.loop=='l1'?'no loop':'block runs '+SV[S.loop].toLowerCase()):k=='range'?(S.range=='win'?'short window':'full attention'):k=='pos'&&S[k]=='nope'?'no position':k=='tie'?`${SV[S[k]].toLowerCase()} output table`:SV[S[k]]),of=REC.filter(s=>s.off).map(s=>'no '+NAME(s).toLowerCase()),all=[...ch,...of,...(S.T!=1?['temperature '+S.T.toFixed(1)]:[])]
- $('base').innerHTML=Object.keys(REAL).map(k=>`<button data-base="${k}" aria-pressed="${k==S.base}">${REAL[k].n}</button>`).join('')
- $('chg').innerHTML=(all.length?`Your version: ${all.join(', ')} <button class="ln" id="undo">Undo changes</button> `:'')+`<button class="ln" id="exp">Export as PyTorch</button>`
- $('lvl').innerHTML=[['easy','Explanation'],['code','With code']].map(([k,t])=>`<button data-lvl="${k}" aria-pressed="${k==S.lvl}">${t}</button>`).join('')
-
- $('who').innerHTML=Object.keys(Toy.PAIR).map(a=>`<button data-who="${a}" aria-pressed="${a==S.who}">${a}</button>`).join('')
- try{localStorage.setItem('byo-llm2',JSON.stringify(S))}catch{}}
-const NAME=s=>({looping:'Loop',tokens:'Tokenizer',embedding:'Embedding',position:'Position',norm:s.k=='nf'?'Final norm':'Norm',attention:'Self-attention',residual:'Add',"feed-forward":'Feed-forward','output-head':'LM head',softmax:'Softmax',sampling:'Pick a word'}[s.id])
-const TAG=s=>({position:SV[S.pos],norm:SV[S.norm],attention:SV[S.attn],'feed-forward':S.nets=='moe'?'MoE with '+SV[S.ffn]:'MLP with '+SV[S.ffn]}[s.id]||'')
-const COL=s=>s.id=='residual'?'var(--add)':`var(--${M[s.id].c})`
-const split=()=>{const a=REC.findIndex(s=>/^(n1a|attn)$/.test(s.k)),b=REC.findLastIndex(s=>/^(r2|n2c)$/.test(s.k));return[REC.slice(0,a),REC.slice(a,b+1),REC.slice(b+1)]}
-const plug=()=>['rope','alibi','rel'].includes(S.pos)
-/* ---------- the diagram, read from top to bottom ---------- */
-const cls=s=>(s.k==S.at?'on ':'')+(s.off?'off':'')
-function drawMap(){if(!ready())return;const[a,b,c]=split(),X=164,w=172,gap=16,bh=36;let y=24,h=`<text x="${X}" y="14" text-anchor="middle" style="font-size:15px">${words().join(' ')}</text>`,st=0
- const line='stroke="var(--ink)" stroke-width="2.5"',go=(y1,y2)=>`<path d="M${X} ${y1}V${y2}" ${line} marker-end="url(#ah)"/>`,link=()=>{h+=go(y,y+gap-3);y+=gap},tap=(s,t)=>`<g role="button" tabindex="0" data-go="${s.k}" class="${cls(s)}" ${s.k==S.at?'aria-current="step"':''} aria-label="${NAME(s)}${/1/.test(s.k)&&s.k!='nf'?', first half of the block':/2/.test(s.k)?', second half of the block':''}${s.off?', removed':''}">${t}</g>`
- const put=s=>{const small=s.id=='residual'||s.id=='position',m=y+(small?13:bh/2);if(s.id=='residual'&&!s.off)h+=`<path d="M${X} ${st}H52V${m}H${X-16}" fill="none" ${line} marker-end="url(#ah)"/>`
-  h+=tap(s,small?`<circle cx="${X}" cy="${m}" r="22" fill="transparent"/><circle class="bx" cx="${X}" cy="${m}" r="13" fill="var(--panel)" ${line}/><path d="M${X-7} ${m}h14M${X} ${m-7}v14" ${line}/>${s.id=='position'?`<path d="M236 ${m}H${X+16}" ${line}/><rect x="230" y="${m-15}" width="108" height="30" rx="9" fill="var(--pos)"/><text x="284" y="${m+5}" text-anchor="middle">${SV[S.pos]}</text>`:''}`:`<rect class="bx" x="${X-w/2}" y="${y}" width="${w}" height="${bh}" rx="9" fill="${COL(s)}"/><text x="${X}" y="${m+5}" text-anchor="middle" style="font-size:16px">${NAME(s)}${s.id=='feed-forward'&&S.nets=='moe'?' (MoE)':''}</text>`)
-  if(s.id=='attention'&&plug())h+=`<g role="button" tabindex="0" data-pop="position" aria-label="${SV[S.pos]}: compare position methods"><path d="M272 ${m}H${X+w/2}" ${line}/><rect class="bx" x="268" y="${m-15}" width="68" height="30" rx="9" fill="var(--pos)"/><text x="302" y="${m+5}" text-anchor="middle">${SV[S.pos]}</text><text x="302" y="${m+30}" text-anchor="middle" style="font-size:13px">${S.pos=='rope'?'on Q and K':'on scores'}</text></g>`
-  y+=small?26:bh}
- const sub2=s=>s.k=='n2a'||s.k=='ffn'&&S.place=='post'
- link();a.forEach((s,i)=>{put(s);if(i<a.length-1)link()});const top=y+14,ya=y;y+=42;st=top+13;h+='<!--blk-->'+go(ya,y-3)
- b.forEach((s,i)=>{if(i&&sub2(s)){h+=go(y,y+27);st=y+11;y+=30}put(s);if(i<b.length-1&&!sub2(b[i+1]))link()})
- const end=y+16;h=h.replace('<!--blk-->',`<rect x="30" y="${top}" width="314" height="${end-top}" rx="20" fill="var(--panel)" stroke="var(--loop)" stroke-width="3"/>${['Decoder','block','× '+REAL[S.base].L].map((t,i)=>`<text x="334" y="${end-52+i*19}" text-anchor="end" style="font-size:15px">${t}</text>`).join('')}`)
- const lo=c[0]?.id=='looping'?c.shift():null;if(lo){const j=end+24;h+=`<path d="M${X} ${j}H360V${ya+7}H${X+4}" fill="none" ${line} marker-end="url(#ah)"/>`+tap(lo,`<rect class="bx" x="212" y="${j-16}" width="118" height="32" rx="9" fill="var(--again)"/><text x="271" y="${j+5}" text-anchor="middle" style="font-size:16px">Loop: ${Toy.loops(S)} passes</text>`)}
- h+=go(y,y+(lo?67:31));y+=lo?70:34;c.forEach((s,i)=>{put(s);link()});h+=`<text x="${X}" y="${y+12}" text-anchor="middle" style="font-size:15px">next word</text>`
- $('map').innerHTML=`<svg viewBox="22 0 ${lo?346:330} ${y+20}" role="group" aria-label="Transformer diagram, read from top to bottom" style="max-width:420px;margin:auto"><defs><marker id="ah" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--ink)"/></marker></defs>${h}</svg>`}
-const canPull=k=>/^(n|attn|ffn|r1|r2|pos)/.test(k)
-function pull(k){S.off={...S.off,[k]:!S.off[k]};go()}
-/* ---------- the stage: before, how, after ---------- */
-const tint=v=>1.05*Math.tanh(v/2.2)
-const grid=(t,o={})=>`<div class="g ${o.dim?'dim':''} ${o.c||''}" style="grid-template-columns:repeat(${t.c},minmax(0,1fr))">${Array.from(t.d,(v,i)=>`<i class="${(i/t.c|0)==S.row?'r':''}${o.old&&Math.abs(o.old.d[i]-v)>.1?' ch':''}" data-v="${v.toFixed(2)}" data-w="${i/t.c|0}" data-n="${i%t.c+1}" style="background:${dv(tint(v))}"></i>`).join('')}</div>`
-const gr=(s,f,o={})=>grid(s[f],{...o,old:OLD?.find(q=>q.k==s.k)?.[f]})
-const labs=()=>`<div class="lab">${words().map((w,i)=>`<button data-row="${i}" aria-pressed="${i==S.row}">${w}</button>`).join('')}</div>`
-const trio=(l)=>`<div class="gs">${labs()}${l.map(([t,g,op,c])=>`${op?`<span class="op">${op}</span>`:''}<div class="gw ${c||''}"><p>${t}</p>${g}</div>`).join('')}</div>`
-/* where did swapping the animal change the numbers? */
-function changed(s){const f=s.id=='output-head'?'a':'b',t=s[f],u=OLD.find(q=>q.k==s.k)?.[f];if(!u)return'';const d=[0,1,2,3,4,5].map(i=>Math.max(...row(t,i).map((v,j)=>Math.abs(v-u.d[i*t.c+j])))),l=[0,1,2,3,4,5].filter(i=>d[i]>.1),any=[0,1,2,3,4,5].filter(i=>d[i]>1e-6)
- return`<b>Outlined numbers changed by more than 0.1 when “${S.cmp}” became “${S.who}”.</b> `+(!any.length?'What comes out of this step does not depend on the animal.':!l.length?'Here the animal changes the result only slightly, by less than that.':any.length==1&&any[0]==1?'So far that is only the animal’s own row. No other word knows about it yet.':l.length==1&&l[0]==1?'That is only the animal’s own row. Other words changed a little.':`The change has spread to later words${l.includes(5)?', including “was”':''}. Only attention can carry it there. “The” comes before the animal and cannot look ahead, so it never changes.`)+' <button class="ln" id="hide">Hide</button>'}
-let kill=[],SW
-const reset=()=>{kill.forEach(f=>f());kill=[]}
-function stage(move){if(!ready())return;const s=REC.find(q=>q.k==S.at),i=REC.indexOf(s),el=$('st'),from=move==1&&!calm&&s.k!='nf'?el.querySelector('.aft .g')?.getBoundingClientRect():null;reset()
- el.style.setProperty('--c',COL(s)=='var(--add)'?'var(--addh)':COL(s));const opt0=M[s.id].k&&KEYS.includes(M[s.id].k)?M[s.id].o[S[M[s.id].k]]:Object.values(M[s.id].o)[0],id=s.id,opts=id=='feed-forward'&&S.nets=='moe'?[opt0[0],'',MOE[2]+`</p><p><b>${ACT[S.ffn]}.</b> `+opt0[2],MOE[3],[...MOE[4],...opt0[4]]]:opt0
- const A=s.a,B=s.b,out=`Edited`;let g=''
- if(id=='embedding')g=trio([['Word number',`<div class="lab" style="flex:none">${words().map(w=>`<button tabindex="-1" style="background:var(--tok);text-align:center">${Toy.VOC.indexOf(w)}</button>`).join('')}</div>`,'','sm'],['Its row in the table',gr(s,'b'),'→','aft x3']])
- if(id=='position')g=trio([['Word',gr(s,'a'),'','bef'],['Place',gr(s,'p'),'+'],['Both',gr(s,'b'),'=','aft']])
- if(id=='norm')g=trio([['Before',gr(s,'a'),'','bef'],['After',gr(s,'b'),'→','aft']])
- if(id=='attention'||id=='feed-forward')g=trio([['What comes in',gr(s,'a'),'','bef'],['Suggested edit',gr(s,'b'),'→','aft']])
- if(id=='residual')g=trio([['Saved copy',gr(s,'a')],['Edit',gr(s,'e'),'+','bef'],['Updated',gr(s,'b'),'=','aft']])
- if(id=='looping')g=trio([['Starting rows',gr(s,'a')],['Message',gr(s,'m'),'+'],[`Into pass ${s.lp}`,gr(s,'b'),'→','aft']])
- if(id=='output-head')g=trio([['Finished rows',gr(s,'a',{dim:1}),'','bef']])
- const txt=s.off?`This step is removed, so ${id=='norm'?'the rows pass through unchanged':id=='residual'?'the edit replaces the row instead of being added to it':id=='position'?'no order information is added':'its suggested edit is all zeros'}. The rest of the trained model stays the same.`:EASY[id]+(REC[i-1]&&/^(n1a|attn)$/.test(s.k)&&!/^n1a$/.test(REC[i-1].k)?` The frame in the diagram is one decoder block. The real ${REAL[S.base].n} ${S.base=='ink'?'stores 24 of them and runs the middle 12 three times':`stacks ${REAL[S.base].L} of them`}; this toy has one.`:''),deep=s.off||id=='sampling'?'':(id=='attention'&&S.attn!='mha'?'Each token compares its query with the keys of earlier tokens and mixes in their values. ':id=='feed-forward'?MLP():'')+opts[2]+(id=='tokens'?' This toy keeps it simpler: one token per word.':id=='attention'?'</p><p><b>Why “self”?</b> Queries, keys and values all come from the same sequence. In cross-attention, the keys and values come from a different one. The 2017 translation model used both; decoder-only models like these use only self-attention.</p><p><b>Why divide by √d<sub>k</sub>?</b> If the numbers in Q and K are independent, average 0 and have a variance of 1, their dot product has a variance of d<sub>k</sub>, the number of entries in a key (2 here). Dividing by √d<sub>k</sub> brings that back to 1. Without it, keys with many entries give very large scores, which push softmax toward all or nothing, where gradients almost vanish and learning stalls.':'')
- const pp=pyParts(S),code=pp[{tokens:'tok',embedding:'emb',position:'pos',norm:'norm',attention:'attn',residual:'res',looping:'loop','feed-forward':'ffn','output-head':'head',softmax:'soft',sampling:'samp'}[id]]
- const papers=[...new Set(id=='norm'&&S.place!='pre'?[...opts[4],...M['norm-placement'].o[S.place][4]]:opts[4])]
- el.innerHTML=`<div class="hd"><h2>${NAME(s)}<small>${TAG(s)}</small></h2><div id="flow"><button class="ic" data-step="-1" aria-label="Previous step" ${i?'':'disabled style="opacity:.35"'}><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button class="btn" data-step="1">${i<REC.length-1?'Next step':'Start over'}</button></div></div>
- <div class="bd">${Toy.loops(S)>1&&(s.ps||s.lp)?`<div class="ps"><div class="seg" role="group" aria-label="Pass">${[1,2,3].slice(s.lp?1:0,Toy.loops(S)).map(p=>`<button data-pass="${p}" aria-pressed="${p==(s.lp||S.pass)}">${s.lp?'Into pass':'Pass'} ${p}</button>`).join('')}</div><span>Same weights in every pass, new numbers.</span></div>`:''}<p>${txt}</p>${deep?`<details id="more" ${S.more?'open':''}><summary>In more detail</summary><p>${deep}</p></details>`:''}${s.off?'':like(id)}${g?`<div>${g}<p id="rd" style="margin-top:8px">${OLD?changed(s):id=='embedding'?'One row per word. Pink is above zero, blue is below, faint is near zero. Pick a word to follow it.':id=='output-head'?`Only the row for “${words()[S.row]}” is used to guess what follows it.`:`Pink is above zero, blue is below. Following “${words()[S.row]}”; pick another word to follow it instead.`}</p></div>`:''}<div class="how" id="how"></div>
- ${S.lvl=='code'?`<p style="font-size:15px">In: ${shape(s,0)}. Out: ${shape(s,1)}.</p><pre><code>${esc(code)}</code></pre>`:''}
- ${(s.k=='r2'?SW=['loop']:SW=SWAP[id])?`<div class="sw">${SW.map(k=>`<div role="group" aria-label="${SG[k][0]}"><span>${SG[k][0]}</span>${SG[k][1].map(v=>`<button class="v" data-set="${k}" data-val="${v}" aria-pressed="${S[k]==v}">${SV[v]}</button>`).join('')}<em>${HINT[S[k]]}</em></div>`).join('')}</div>`:''}
- <div class="act">${canPull(s.k)?`<button class="ln" data-pull="${s.k}">${s.off?'Put it back':'Remove this step'}</button>`:''}${(DEEP[id]||[]).map(([p,t])=>`<button class="ln" data-pop="${p}">${t}</button>`).join('')}<details><summary>${papers.length>1?'Papers':'Paper'}</summary><ul>${papers.map(link).join('')}</ul></details></div></div>`
- const H=$('how');if(s.off||id=='residual'&&s.off)H.remove();else HOW[id](H,s)
- const rd=$('rd'),rest=rd?.innerHTML;el.querySelectorAll('.gs .g').forEach(q=>{q.onpointerover=e=>{const c=e.target;if(!c.dataset.v)return;if(!rd.style.minHeight)rd.style.minHeight=rd.offsetHeight+'px';rd.textContent=`“${words()[c.dataset.w]}”, number ${c.dataset.n} of 8: ${sg(c.dataset.v)}`};q.onpointerleave=e=>{if(e.pointerType=='touch')return;rd.innerHTML=rest;rd.style.minHeight=''}})
- const bf=el.querySelector('.bef .g'),af=el.querySelector('.aft .g')
- if(!calm&&move){if(from&&bf){const r=bf.getBoundingClientRect();bf.animate([{transform:`translate(${from.left-r.left}px,${from.top-r.top}px) scale(${from.width/r.width},1)`,transformOrigin:'0 0'},{transform:'none',transformOrigin:'0 0'}],{duration:520,easing:'cubic-bezier(.3,.8,.3,1)'})}
-  if(af){const n=af.children.length/6;[...af.children].forEach((c,j)=>c.animate([{opacity:0,transform:'scale(.4)'},{opacity:1,transform:'none'}],{duration:260,delay:(from?420:60)+(j/n|0)*70,fill:'backwards'}))}}
- pin()}
-const like=id=>{const ff=id=='feed-forward',l=LIKE[ff?(S.nets=='moe'?'moe':S.ffn):id];return`<div class="like">${ff?`<h3>The network: an MLP</h3><p>Like a team of inspectors. Each inspector is a neuron: it checks the whole row for a different pattern and reports how strongly it shows up. The activation decides which reports count, and the rest is combined into one edit.</p><h3>${ACT[S.nets=='moe'?'moe':S.ffn]}</h3>`:''}<p>${l[0]}</p>${l[1]?`<dl>${l[1].map(q=>`<dt>${q[0]}</dt><dd>${q[1]}</dd>`).join('')}</dl>`:''}${l[2]?`<p>${l[2]}</p>`:''}</div>`}
-const link=p=>`<li><a href="https://arxiv.org/abs/${P[p][2]}" target="_blank" rel="noopener">${P[p][0]}, ${P[p][1]}</a></li>`
-const shape=(s,o)=>({tokens:['text','6 token IDs'],embedding:['6 token IDs','6 tokens × 8'],'output-head':['6 tokens × 8','6 tokens × 13 words'],softmax:['6 × 13 scores','6 × 13 probabilities'],sampling:['13 probabilities','1 token ID']}[s.id]||['6 tokens × 8','6 tokens × 8'])[o]
-const pin=()=>{const e=$('st');e.style.top=Math.min(12,innerHeight-e.offsetHeight-12)+'px'}
-/* equation whose parts light up with the steps: [[html, [steps]], ...] */
-function eq(p,parts){const e=add(p,`<div class="eqb">${parts.map(q=>`<span><b>${q[0]}</b><small>${q[2]||''}</small></span>`).join('')}</div>`);return k=>[...e.children].forEach((c,i)=>c.className=(parts[i][1]||[]).includes(k)?'lit':'')}
-const bars=(a,mx,c,o={})=>`<div class="bars" ${o.h?`style="height:${o.h}px"`:''}>${Array.from(a,(v,i)=>{const h=Math.min(50,Math.abs(v)/mx*50);return`<i class="${i===o.f?'f':''}" style="opacity:${o.dim&&o.dim(i)?.25:1}"><b style="height:${Math.max(h,1.5)}%;top:${v<0?50:50-Math.max(h,1.5)}%;background:${c||(v<0?'var(--lo)':'var(--hi)')}"></b></i>`}).join('')}</div>`
-const row=(t,i=S.row)=>Array.from(t.d.slice(i*t.c,i*t.c+t.c))
-const wb=(l)=>`<div class="wb">${l.map(([w,x,t,c])=>`<span>${w}</span><div><b style="width:${x*100}%;${c?`background:${c}`:''}"></b></div><span>${t}</span>`).join('')}</div>`
-const HOW={
-tokens(h){const w=words(),v=add(h,`<div style="display:flex;flex-wrap:wrap;gap:8px">${w.map((t,i)=>`<div style="text-align:center"><span class="tk" style="display:block;background:${PAS[i]};transition:margin .4s var(--ease)">${t}</span><span class="f id" style="display:inline-block;font-weight:600;font-size:20px;margin-top:8px;transition:opacity .4s,transform .4s var(--spring)">${Toy.VOC.indexOf(t)}</span></div>`).join('')}</div>`),l=add(h,`<p style="margin:14px 0 6px;font-size:15px">The whole vocabulary of this toy: 13 words</p>`),t=add(h,`<div class="toks" style="gap:5px">${Toy.VOC.map((q,i)=>`<span style="font-size:15px;padding:3px 9px;border-radius:8px;background:var(--panel);transition:background .3s"><b>${i}</b> ${q}</span>`).join('')}</div>`),d=[...v.querySelectorAll('.id')],c=[...t.children]
- player(h,['Cut the sentence into pieces. Here every word is one piece.',...w.map(q=>`“${q}” is number ${Toy.VOC.indexOf(q)} in the list.`),'From here on the model never sees letters, only these numbers.'],k=>{d.forEach((e,i)=>{e.style.opacity=i<k?1:0;e.style.transform=i<k?'':'translateY(-10px)'});c.forEach((e,i)=>e.style.background=k>0&&k<7&&Toy.VOC.indexOf(w[k-1])==i?'var(--tok)':'var(--panel)')},1100)},
-embedding(h){const E=W.E,use=words().map(w=>Toy.VOC.indexOf(w));add(h,`<p style="font-size:15px;margin-bottom:8px">The full table: one row for each of the 13 words it knows. Your sentence uses the bright ones.</p><div>${Toy.VOC.map((w,i)=>`<div style="display:grid;grid-template-columns:84px minmax(0,1fr);align-items:center;gap:8px;opacity:${use.includes(i)?1:.55};margin-bottom:2px"><span style="font-size:14px;line-height:18px"><b>${i}</b> ${w}</span><div class="g" style="grid-template-columns:repeat(8,minmax(0,1fr))">${row(E,i).map(v=>`<i style="height:16px;background:${dv(v/2)}"></i>`).join('')}</div></div>`).join('')}</div>`);h.insertAdjacentHTML('afterbegin','<div class="eqb"><span><b>x = E[word number]</b><small>one row of the table</small></span></div>')},
-position(h,s){const L=eq(h,[['x',[],'word row'],['+'],[S.pos=='sin'?'sin / cos (place)':'W[place]',[0],'place row']]);L(0);const a=row(s.a),p=row(s.p),b=row(s.b);add(h,`<div class="nb"><span>${words()[S.row]}</span>${bars(a,2)}<span>place ${S.row+1}</span>${bars(p,2,'var(--gate)')}<span>both</span>${bars(b,2)}</div>`)},
-norm(h,s){const x=row(s.a),ln=S.norm=='ln',m=x.reduce((a,b)=>a+b)/8,c=ln?x.map(v=>v-m):x,r=Math.sqrt(c.reduce((a,b)=>a+b*b,0)/8+1e-5),y=c.map(v=>v/r),L=eq(h,ln?[['('],['x',[0],'the row'],['− mean',[1],'its average'],[')'],['/ std',[2],'typical size']]:[['x',[0],'the row'],['/'],['√mean(x²)',[1],'typical size']]),v=add(h,'<div></div>'),F=ln?[x,c,y]:[x,y],w=words()[S.row]
- player(h,ln?[`The row for “${w}” as it arrives.`,`Shift it so the bars balance around zero. The average was ${sg(m.toFixed(2))}.`,`Divide by its typical size, ${r.toFixed(2)}, so the typical bar is now 1 tall.`]:[`The row for “${w}” as it arrives.`,`Its typical size is ${r.toFixed(2)}. Divide by that, so the typical bar is now 1 tall. The pattern stays the same.`],k=>{L(k);if(!v.firstChild)v.innerHTML=bars(F[k],2.6,'',{h:110});else morph(v,F[k],2.6)},2000)},
-attention(h,s){const w=words(),hs=s.hs,n=S.row,me=w[n],sh=i=>Array.from({length:6},(_,j)=>hs[i].p.d[n*6+j]),K0=key()+n;if(S.head0!=K0){const m=[0,1,2,3].map(i=>n>0?sh(i)[1]:0);S.head=m.indexOf(Math.max(...m));S.head0=K0}
- /* wiring: which heads share keys and values */
- const kv={mha:4,gqa:2,mqa:1,mla:1}[S.attn],mla=S.attn=='mla',mem={mha:16,gqa:8,mqa:4,mla:4}[S.attn],X4=i=>50+i*100,y0=mla?84:0,mt=(t,x,y)=>Array.from(t.d,(v,i)=>`<rect x="${x+i%t.c*16}" y="${y+(i/t.c|0)*10}" width="15" height="9" rx="2" stroke="var(--ink)" stroke-opacity=".15" style="fill:${dv(tint(v))}"/>`).join('')+`<rect x="${x-1.5}" y="${y+n*10-1.5}" width="${t.c*16+2}" height="12" rx="3" fill="none" stroke="var(--ink)" stroke-width="2"/>`,to=i=>mla?200:kv==4?X4(i):kv==2?100+200*(i>>1):200
- const win=S.range=='win'
- add(h,`<h3>The mask: ${win?'causal, with a sliding window':'causal'}</h3><p style="font-size:15px;margin-bottom:8px">Each row is one word, and pink marks what it may look at. ${win?'Later words are hidden, and so is anything more than three words back.':'Later words are hidden.'} Without this, the model could peek at the next word in training instead of learning to predict it.</p><svg viewBox="0 0 400 172" role="img" aria-label="${win?'Each word sees itself and up to three words before it':'Each word sees itself and all earlier words, and no later ones'}">${w.map((t,i)=>`<text x="${93+i*56}" y="14" text-anchor="middle">${t}</text><text x="58" y="${39+i*25}" text-anchor="end"${i==n?' style="font-weight:600"':''}>${t}</text>${w.map((_,j)=>`<rect x="${66+j*56}" y="${23+i*25}" width="54" height="22" rx="5" fill="var(--${s.ok(i,j)?'attn':'idle'})"/>`).join('')}`).join('')}<rect x="64" y="${21+n*25}" width="338" height="26" rx="7" fill="none" stroke="var(--ink)" stroke-width="2.5"/></svg><p style="font-size:15px;display:flex;flex-wrap:wrap;gap:2px 18px;margin:8px 0 20px">${[['attn','can see'],['idle','hidden by the mask']].map(([c,t])=>`<span><i style="display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:6px;vertical-align:-2px;background:var(--${c})"></i>${t}</span>`).join('')}</p><h3>The heads</h3><p style="font-size:15px;margin-bottom:6px">Four heads, each running its own search under that same mask. A sheet shows which word (row) looks at which (column), and gray is hidden. Pick one.</p><div class="sheets">${hs.map((q,i)=>`<button data-head="${i}" aria-pressed="${i==S.head}"><div class="g" style="grid-template-columns:repeat(6,1fr)">${Array.from(q.p.d,(v,k)=>`<i style="background:${s.ok(k/6|0,k%6)?mix(v*1.1,'var(--hi)'):'var(--idle)'}"></i>`).join('')}</div>Head ${i+1}</button>`).join('')}</div>
- <svg class="wire" viewBox="0 0 400 ${mla?204:92}" role="img" aria-label="Which heads share keys and values">${[0,1,2,3].map(i=>`<path fill="none" stroke="var(--ink)" stroke-width="${i==S.head?5:2.5}" ${mla?'stroke-dasharray="6 5"':''}/>`).join('')}${mla?`${hs.map((q,i)=>`<text x="${X4(i)-20}" y="13" text-anchor="middle">K</text><text x="${X4(i)+20}" y="13" text-anchor="middle">V</text>${mt(q.k0,X4(i)-36,19)}${mt(q.v,X4(i)+4,19)}`).join('')}<rect x="160" y="134" width="80" height="68" rx="9" fill="var(--tok)"/>${mt(s.lat,168,138)}<text x="150" y="164" text-anchor="end">compressed latent</text><text x="150" y="183" text-anchor="end">6 words × 4</text><text x="250" y="173">only this is stored</text>`:[0,1,2,3].map(()=>`<g class="kv"><rect x="-42" y="50" width="84" height="36" rx="11" fill="var(--tok)"/><text y="73" text-anchor="middle">K, V</text></g>`).join('')}</svg>
- <div class="mem"><span>${{mha:'Each head has its own keys and values (K, V).',gqa:'Heads 1 and 2 share a set of keys and values (K, V). So do heads 3 and 4. That is a group size of 2, which is a design choice: bigger groups store less, but can cost some quality.',mqa:'All four heads share one set of keys and values (K, V).',mla:`Each word’s 8 numbers are compressed to 4. Every head reads all 4 and uses its own learned weights to build a key (K) and a value (V), 2 numbers each. The outlined rows belong to “${me}”.`}[S.attn]} The model keeps these in memory so it does not redo them for each new word. Stored per word: ${mem} numbers${mem<16?', where separate keys and values (MHA) need 16':''}.${mla?' Real MLA stores a few more, for RoPE.':''}</span>${Array.from({length:16},(_,i)=>`<i class="${i<mem?'f':''}"></i>`).join('')}</div>`)
- const wp=[...h.querySelectorAll('.wire path')],kg=[...h.querySelectorAll('.kv')],pose=t=>wp.forEach((p,i)=>{const x=X4(i)+(to(i)-X4(i))*t;p.setAttribute('d',`M${X4(i)} ${y0}C${X4(i)} ${y0+26} ${x} ${y0+24} ${x} ${y0+50}`);kg[i]?.setAttribute('transform',`translate(${x})`)});let on=1;kill.push(()=>on=0)
- if(calm||S.wired==S.attn)pose(1);else{S.wired=S.attn;const t0=performance.now()+250,f=q=>{if(!on)return;const t=Math.min(1,Math.max(0,(q-t0)/800));pose(t*t*(3-2*t));if(t<1)requestAnimationFrame(f)};pose(0);requestAnimationFrame(f)}
- /* the search itself, drawn with this head's real queries and keys: they are 2 numbers long, so they are arrows */
- const H=hs[S.head],q=[H.q0.d[2*n],H.q0.d[2*n+1]],ks=w.map((_,j)=>[H.k0.d[2*j],H.k0.d[2*j+1]]),len=v=>Math.hypot(...v),deg=v=>-Math.atan2(v[1],v[0])*57.2958,ml=Math.max(...ks.map(len),1e-6),L=v=>Math.max(6,len(v)/ml*22),lq=22,raw=j=>H.raw.d[n*6+j],z=j=>H.z.d[n*6+j],p=sh(S.head),best=p.indexOf(Math.max(...p)),rope=S.pos=='rope',ali=S.pos=='alibi',rel=S.pos=='rel',X=i=>33+i*66.8,TURN=-.6*57.2958
- const E=eq(h,[['softmax(',['s'],'into percentages'],['Q·Kᵀ',['q','r','m'],'match'],['/ √d<sub>k</sub>',['m'],'keep variance near 1'],...(ali?[['− m·distance',['d'],'far counts less']]:rel?[['+ bias(distance)',['d'],'learned per distance']]:[]),['+ causal mask',['h'],win?'hide ahead and far back':'hide what’s ahead'],[')'],['· V',['v'],'content']])
- const g=add(h,`<div><svg viewBox="0 0 400 214" role="img" aria-label="Where ${me} looks"><g class="arcs"></g>${w.map((t,i)=>`<g class="wd" style="transition:opacity .3s"><rect x="${X(i)-31}" y="78" width="62" height="32" rx="9" fill="${i==n?'var(--ink)':'var(--panel)'}"/><text x="${X(i)}" y="99" text-anchor="middle" style="${i==n?'fill:var(--on)':''}">${t}</text><g transform="translate(${X(i)} 146)"><circle r="27" fill="var(--panel)"/><g class="ar k"><path d="M0 0H${L(ks[i])}" stroke="var(--hi)" stroke-width="6" stroke-linecap="round"/></g><g class="ar q"><path d="M0 0H${lq}" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/></g></g><text class="n" x="${X(i)}" y="196" text-anchor="middle" style="font-size:15px"></text></g>`).join('')}</svg><p style="font-size:15px;display:flex;flex-wrap:wrap;gap:2px 18px"><span><b style="color:var(--ink)">Thin arrow</b>: the query of “${me}”</span><span><b style="color:var(--hit)">Pink arrow</b>: that word’s key</span></p><div class="mxr" style="min-height:58px;margin-top:8px"></div></div>`),wd=[...g.querySelectorAll('.wd')],arcs=g.querySelector('.arcs'),mx=g.querySelector('.mxr')
- const steps=[['q',`“${me}” sends out its search, the thin arrow. Every word shows its key, the pink arrow, like the title of a page.`],...(rope?[['r',`So far nothing says what order the words are in. RoPE turns each arrow by its place: a little for the 2nd word, more for the 6th. Now the match also depends on how far apart two words are.`]]:[]),['m','Compare them. Arrows that are long and point the same way give a high match. Opposite arrows give a negative one.'],...(ali?[['d',`ALiBi lowers each match by distance. ${S.head<2?`This head takes off ${(2**-(2*S.head+2)).toFixed(2)} for each step back.`:'This head takes off almost nothing, so it can look far. Head 1 is much stricter.'}`]]:rel?[['d','Nothing so far says what order the words are in. So each match gets a learned bonus or penalty for its distance. This head has its own preferences.']]:[]),['h',n<5?`The causal mask hides the words after “${me}”. It may not peek ahead.${S.range=='win'&&n>3?' It also sees only four words, itself included, so anything further back is hidden.':''}`:S.range=='win'?`The mask leaves only the last four words visible, so “${S.who}” is hidden.${Toy.loops(S)>1?' An earlier pass can still have passed it along through a word in between.':''}`:'The causal mask hides words that come later. “was” is the last word, so there is nothing to hide. Pick an earlier word to see it at work.'],['s',`Softmax turns matches into percentages. In this head, “${me}” takes most from “${w[best]}” (${pct(p[best])}).`],['v','Now read the pages. The values are blended in those percentages, and all four heads’ results are joined into one edit.']],ix=c=>steps.findIndex(q=>q[0]==c)
- player(h,steps.map(q=>q[1]),k=>{const c=steps[k][0],past=x=>ix(x)>=0&&k>=ix(x);E(c)
-  wd.forEach((e,j)=>{const ok=s.ok(n,j);e.style.opacity=past('h')&&!ok?.22:1;const t=past('r');e.querySelector('.k').style.transform=`rotate(${deg(ks[j])+(t?j*TURN:0)}deg)`;e.querySelector('.q').style.transform=`rotate(${deg(q)+(t?n*TURN:0)}deg)`;e.querySelector('.n').textContent=!past('m')?'':past('h')&&!ok?'hidden':past('s')?pct(p[j]):sg((past('d')?z(j):raw(j)).toFixed(1))})
-  arcs.innerHTML=!past('s')?'':p.map((q,j)=>q<.01?'':j==n?`<path d="M${X(j)-13} 78C${X(j)-32} 42 ${X(j)+32} 42 ${X(j)+13} 78" fill="none" stroke="var(--hi)" stroke-opacity=".8" stroke-width="${1+q*13}"/>`:`<path d="M${X(n)} 78C${X(n)} ${62-(n-j)*14} ${X(j)} ${62-(n-j)*14} ${X(j)} 78" fill="none" stroke="var(--hi)" stroke-opacity=".8" stroke-width="${1+q*13}"/>`).join('')
-  mx.innerHTML=c=='v'?`<p style="font-size:15px;margin-bottom:4px">What “${me}” takes in, from head ${S.head+1}</p><div style="display:flex;height:30px;gap:2px;border-radius:9px;overflow:hidden">${p.map((q,j)=>q<.005?'':`<span class="f" style="flex:${q} 1 0;background:${PAS[j]};display:grid;place-items:center;overflow:hidden;white-space:nowrap;font-size:14px">${q>.14?w[j]:''}</span>`).join('')}</div>`:''},3000)},
-residual(h,s){const a=row(s.a),e=row(s.e),b=row(s.b),i=e.map(Math.abs).indexOf(Math.max(...e.map(Math.abs))),L=eq(h,[['x',[0],'saved copy'],['+ f(x)',[1],'edit'],['→ new x',[2],'updated row']]),mx=Math.max(2,...a.map(Math.abs),...b.map(Math.abs)),v=add(h,`<div class="nb"><span>saved copy</span>${bars(a,mx,'',{f:i})}<span>edit</span>${bars(e,mx,'',{f:i})}<span>updated</span>${bars(b,mx,'',{f:i})}</div>`),r=[...v.children]
- player(h,[`A copy of “${words()[S.row]}” was set aside at the start of this half of the block. In the diagram it travels along the side path.`,'This is the edit that came out of the steps since then.',`Add them, number by number. The biggest change, shaded: ${sg(a[i].toFixed(2))} plus ${sg(e[i].toFixed(2))} is ${sg((+a[i].toFixed(2)+ +e[i].toFixed(2)).toFixed(2))}.${s.k=='r2'?`${S.place=='post'?' One more norm and the block ends.':' That ends the block.'} ${S.base=='ds'?'The real DeepSeek-V3 stacks 61 blocks, and the first 3 use an ordinary feed-forward layer instead of experts.':S.base=='ink'?'The real Inkling 2 Mini stores 24 blocks and visits 48, because the middle 12 run three times.':`The real ${REAL[S.base].n} stacks ${REAL[S.base].L} blocks, each with its own numbers.`}`:''}`],k=>{L(k);r.forEach((q,j)=>q.style.opacity=(j>>1)<=k||j%2==0?1:.08)},2300)},
-looping(h,s){const w=words()[S.row],a=row(s.a),m=row(s.m),b=row(s.b),k1=Array.from(s.keep.d),k2=Array.from(s.let_.d),L=eq(h,[['next ='],['(1 − forget)',[2],'part to keep'],['⊙ start',[0],'same every pass'],['+'],['gate',[2],'part to let in'],['⊙ message',[1],'from the last pass']]),mx=Math.max(1.5,...[...a,...m,...b].map(Math.abs)),gm=Math.max(...k1.map(Math.abs),...k2.map(Math.abs),1)
- add(h,`<p style="font-size:15px;margin-bottom:6px">What the model would say for “was” if it stopped after each pass</p><div class="wb" style="grid-template-columns:58px minmax(0,1fr) 104px;margin-bottom:14px">${s.lens.map((p,i)=>{const j=p.indexOf(Math.max(...p));return`<span>Pass ${i+1}</span><div><b style="width:${p[j]*100}%;background:${Toy.VOC[j]==Toy.PAIR[S.who]&&p[j]>.5?'var(--ok)':'var(--idle)'}"></b></div><span>${p[j]<.5?'unsure':Toy.VOC[j]}, ${pct(p[j])}</span>`}).join('')}</div>`)
- const g=add(h,`<div class="nb"><span>start</span>${bars(a,mx)}<span>message</span>${bars(m,mx)}<span>keep, let in</span><div style="display:flex;gap:4px;height:44px">${k1.map((v,i)=>`<i style="flex:1;display:flex;gap:2px;align-items:end;background:var(--panel);border-radius:6px;overflow:hidden"><b style="flex:1;height:${Math.max(3,Math.abs(v)/gm*100)}%;background:var(--gold)"></b><b style="flex:1;height:${Math.max(3,Math.abs(k2[i])/gm*100)}%;background:var(--gate)"></b></i>`).join('')}</div><span>into pass ${s.lp}</span>${bars(b,mx)}</div>`),q=[...g.children]
- player(h,[`Start again from the same place: the row for “${w}” as it was before the loop.`,`Pass ${s.lp-1} worked something out about “${w}”. Its result, scaled to a standard size, comes back as a message.`,`Learned gates decide how to mix them. Yellow is how much of the start to keep, green how strongly the message comes in, for each of the 8 numbers. A gate can also flip a sign.`,`That mix goes through the same block, with the same weights, as pass ${s.lp}.${s.lp==s.lens.length?' After it, the rows leave the loop.':''}`],k=>{L(k);q.forEach((e,j)=>e.style.opacity=(j>>1)<=k||j%2==0?1:.08)},2500)},
-'feed-forward'(h,s){const me=words()[S.row];if(S.nets=='moe'){moe(h,s,me);expert(h,s,me);return}
- add(h,'<h3>The MLP: widen, activate, narrow</h3>')
- if(S.ffn=='swiglu'){glu(h,row(s.v),row(s.g),row(s.on),row(s.m),row(s.b),me,row(s.a));curve(h,row(s.g),row(s.on),'silu',me);return}
- curve(h,row(s.v),row(s.on),S.ffn,me)
- const v=row(s.v),a=row(s.on),b=row(s.b),nm=SV[S.ffn],mx=Math.max(1,...v.map(Math.abs)),L=eq(h,[['W₂',[2],'mix down'],['·'],[nm+'(',[1],'activation'],['W₁x',[0],'spread out'],[')']]),off=a.filter(q=>S.ffn=='relu'?q==0:Math.abs(q)<.12).length,N=net(h,row(s.a),W.A,v,a,W.C,b,nm),g=add(h,`<div class="nb"><span>12 neurons</span>${bars(v,mx)}<span>after ${nm}</span>${bars(a,mx,'var(--gate)')}<span>edit</span>${bars(b,Math.max(1,...b.map(Math.abs)))}</div>`),r=[...g.children]
- player(h,[`Spread the 8 numbers for “${me}” over 12 neurons. Each neuron adds them up with its own weights.`,`${nm} ${S.ffn=='relu'?`sets every negative neuron to zero. ${off} of 12 are now off.`:`shrinks the negative neurons to nearly nothing. ${off} of 12 now come out within 0.12 of zero.`}`,'Mix the neurons that are still on back down to 8 numbers. That is the edit.'],k=>{L(k);N(k);r.forEach((q,j)=>q.style.opacity=(j>>1)<=k||j%2==0?1:.08)},2500)},
-'output-head'(h,s){const z=row(s.b),o=z.map((v,i)=>[v,i]).sort((a,b)=>b[0]-a[0]),L=eq(h,[['score ='],['h',[0],`row for “${words()[S.row]}”`],['·'],[S.tie=='tied'?'E[word]':'U[word]',[0],'that word’s row']]);L(0);add(h,`<p style="font-size:15px;margin-bottom:8px">How well each word fits after “${words()[S.row]}”. Green is a good fit. Blue is a bad one, and the longer the worse. Showing the best six and the worst.</p>`);const mx=Math.max(...z.map(Math.abs));add(h,wb([...o.slice(0,6),o[12]].map(([v,i])=>[Toy.VOC[i],Math.abs(v)/mx,sg(v.toFixed(1)),v<0?'var(--lo)':''])))},
-softmax(h,s){const z=row(s.a),top=z.map((v,i)=>[v,i]).sort((a,b)=>b[0]-a[0]).slice(0,7).map(q=>q[1]),L=eq(h,[['exp(',[1],'make positive'],['z / T',[0,1],'score / temperature'],[')'],['/'],['Σ exp(z / T)',[2],'total of all 13']]),v=add(h,'<div></div>')
- const f=k=>{L(k);const e=z.map(q=>Math.exp(q/S.T)),t=e.reduce((a,b)=>a+b),m=Math.max(...z.map(Math.abs)),em=Math.max(...e);const l=top.map(i=>k==0?[Toy.VOC[i],Math.abs(z[i])/m,sg(z[i].toFixed(1)),z[i]<0?'var(--lo)':'var(--idle)']:k==1?[Toy.VOC[i],e[i]/em,e[i]>=1e4?e[i].toExponential(0).replace('+',''):e[i].toFixed(e[i]<10?1:0),'var(--gold)']:[Toy.VOC[i],e[i]/t,pct(e[i]/t)]);if(!v.firstChild)v.innerHTML=wb(l);else{const c=v.firstChild.children;l.forEach(([,x,n,col],i)=>{const b=c[i*3+1].firstElementChild;b.style.width=x*100+'%';b.style.background=col||'var(--ok)';c[i*3+2].textContent=n})}}
- const pl=player(h,[`The scores for what follows “${words()[S.row]}”. Seven of 13 words shown.`,'Divide each score by the temperature, then raise e to that power. Everything becomes positive, and leads grow.','Divide each by the total of all 13. Now they are chances that add up to 100%.'],f,2400);ctl(h,'Temperature',.3,3,.1,S.T,x=>{S.T=x;pl.redo();head()},x=>x.toFixed(1));add(h,'<p style="font-size:15px">Low temperature makes it surer of its favorite. High temperature gives other words more of a chance.</p>')},
-sampling(h,s){const z=row(REC.find(q=>q.k=='soft').a),e=z.map(q=>Math.exp(q/S.T)),t=e.reduce((a,b)=>a+b),p=e.map(q=>q/t),top=p.map((v,i)=>[v,i]).sort((a,b)=>b[0]-a[0]).slice(0,5),w=words().slice(0,S.row+1).join(' ');add(h,`<p class="f" style="font-size:20px;font-weight:500;margin-bottom:12px">${w} <span class="pk" style="background:var(--c);border-radius:9px;padding:3px 10px">…</span></p>`);const v=add(h,wb(top.map(([q,i])=>[Toy.VOC[i],q,pct(q)]))),b=add(h,'<button class="btn" style="margin-top:14px">Pick a word</button>'),pk=h.querySelector('.pk')
- let id=0;kill.push(()=>clearInterval(id));b.onclick=()=>{clearInterval(id);let u=Math.random(),j=p.findIndex(q=>(u-=q)<0);if(j<0)j=top[0][1];let n=calm?0:9;const f=()=>{pk.textContent=Toy.VOC[n>0?top[n%5][1]:j];if(n--<=0)clearInterval(id)};id=setInterval(f,75);f()}
- add(h,`<p style="font-size:15px;margin-top:12px">Pick a few times. ${S.T!=1?`The temperature you set, ${S.T.toFixed(1)}, applies here too.`:'Raise the temperature in the softmax step to see more variety.'}</p>`)}}
-/* the MLP as a network, drawn with the real weights: x -> v -> after the activation -> edit. Returns a function that shows it up to a phase */
-function net(p,x,A,v,a,C,b,nm){const n=v.length,pos=(c,i)=>240+(i-(c-1)/2)*(c>8?26:36),Y=[18,92,146,222]
- const mesh=(f,F,t,y1,y2)=>{const c=f.map((q,i)=>Array.from({length:t},(_,j)=>q*F.d[i*t+j])),m=Math.max(1e-6,...c.flat().map(Math.abs));return c.map((r,i)=>r.map((q,j)=>{const k=Math.abs(q)/m;return`<path d="M${pos(f.length,i)} ${y1}L${pos(t,j)} ${y2}" stroke="${q<0?'var(--lo)':'var(--hi)'}" stroke-width="${(.6+k*4).toFixed(1)}" stroke-opacity="${(.15+k*.7).toFixed(2)}"/>`}).join('')).join('')}
- const dots=(l,y)=>l.map((q,i)=>`<circle cx="${pos(l.length,i)}" cy="${y}" r="10" stroke="var(--ink)" stroke-width="1.5" style="fill:${dv(tint(q))}"/>`).join(''),lab=(t,y)=>`<text x="0" y="${y+5}">${t}</text>`
- const e=add(p,`<div><svg class="net" viewBox="0 0 400 240" role="img" aria-label="A network that turns 8 numbers into ${n}, applies ${nm} to each, and turns them back into 8"><rect x="80" y="74" width="320" height="90" rx="14" fill="var(--panel)"/>${lab('8 in',Y[0])}${lab(n+' inside',Y[1])}${lab(nm,Y[2])}${lab('8 out',Y[3])}<g>${mesh(x,A,n,Y[0],Y[1])}${dots(v,Y[1])}</g><g>${v.map((_,i)=>`<path d="M${pos(n,i)} ${Y[1]+10}V${Y[2]-10}" stroke="var(--gate)" stroke-width="4"/>`).join('')}${dots(a,Y[2])}</g><g>${mesh(a,C,8,Y[2]+10,Y[3])}${dots(b,Y[3])}</g>${dots(x,Y[0])}</svg><p class="cap">Every crossing line is a learned weight, and thicker lines carry more. The straight green lines are ${nm=='SwiGLU'?'the gates, one per number. The table that makes the gates is not drawn.':'the activation. It has no weights and handles each number alone.'}</p></div>`),g=[...e.querySelectorAll('.net g')]
- return k=>g.forEach((q,i)=>q.style.opacity=i<=k?1:.08)}
-const under=h=>{const d=document.createElement('div');d.className='how';h.after(d);return d}
-/* the activation on its own: its curve, with this word's real numbers on it */
-function curve(h,v,a,f,me,where='the MLP'){const p=under(h),nm=f=='silu'?'SiLU':SV[f],F={relu:x=>Math.max(0,x),gelu:x=>x/(1+Math.exp(-1.702*x)),silu:x=>x/(1+Math.exp(-x))}[f],R=Math.max(3,...v.map(Math.abs)),X=x=>200+x/R*185,Y=y=>150-y/R*130
- add(p,`<h3>Inside ${where}: the ${nm} activation</h3>`)
- add(p,`<svg viewBox="0 0 400 186" role="img" aria-label="The ${nm} curve with ${v.length} numbers on it"><path d="M8 150H392M200 12V166" stroke="var(--ink)" stroke-opacity=".35" stroke-width="2"/><path d="${Array.from({length:81},(_,i)=>{const x=-R+i*R/40;return(i?'L':'M')+X(x).toFixed(1)+' '+Y(F(x)).toFixed(1)}).join('')}" fill="none" stroke="var(--gate)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>${v.map((x,i)=>`<circle cx="${X(x).toFixed(1)}" cy="${Y(a[i]).toFixed(1)}" r="6.5" fill="${x<0?'var(--lo)':'var(--hi)'}" stroke="var(--ink)" stroke-width="1.5"/>`).join('')}<text x="190" y="22" text-anchor="end">comes out</text><text x="8" y="182">negative in</text><text x="392" y="182" text-anchor="end">positive in</text></svg>`)
- add(p,`<p style="font-size:15px;margin-top:8px">Each dot is one of the ${v.length} ${f=='silu'?'gate numbers':'neurons'} for “${me}”. ${{relu:'Everything left of the middle is flattened to exactly zero. Everything right of it passes unchanged.',gelu:'Large negative numbers come out near zero, small ones dip just below it, and large positive ones pass almost unchanged.',silu:'Large negative numbers nearly shut the gate, and large positive ones open it wide. The result is then multiplied with the values.'}[f]}</p>`)}
-/* each expert is an MLP too: open the one this word relies on most */
-function expert(h,s,me){const pr=row(s.p),e=pr.indexOf(Math.max(...pr)),x=row(s.a),gated=S.ffn=='swiglu',A=W['a'+e],B=W['b'+e],nm=SV[S.ffn],by=t=>Array.from({length:t.c},(_,j)=>x.reduce((q,z,i)=>q+z*t.d[i*t.c+j],0)),u=by(B),F={relu:z=>Math.max(0,z),gelu:z=>z/(1+Math.exp(-1.702*z)),swiglu:z=>z/(1+Math.exp(-z))}[S.ffn],g=u.map(F),v=gated?by(A):u,m=gated?v.map((q,j)=>q*g[j]):g
- curve(h,u,g,gated?'silu':S.ffn,me,`expert ${e+1}`);const p=under(h)
- add(p,`<h3>Inside expert ${e+1}: a small MLP with ${nm}</h3>`);add(p,`<p style="font-size:15px;margin-bottom:10px">The expert “${me}” relies on most. All four are built like this, each with its own weights.</p>`);net(p,x,gated?A:B,v,m,W['c'+e],row(s.ex[e]),nm)(2)}
-function morph(v,a,mx){[...v.querySelectorAll('.bars i b')].forEach((b,i)=>{const h=Math.max(1.5,Math.min(50,Math.abs(a[i])/mx*50));b.style.height=h+'%';b.style.top=(a[i]<0?50:50-h)+'%';b.style.background=a[i]<0?'var(--lo)':'var(--hi)'})}
-/* gated feed-forward: each column is one neuron, read from top to bottom */
-function glu(h,v,g,a,m,b,me,x){const L=eq(h,[['W₂',[3],'mix down'],['· ('],['W<sub>v</sub>x',[0,2],'values'],['⊙',[2]],['SiLU(W<sub>g</sub>x)',[1,2],'gates'],[')']]),mx=Math.max(1,...v.map(Math.abs)),gm=Math.max(1,...a.map(Math.abs)),mm=Math.max(1,...m.map(Math.abs)),shut=i=>Math.abs(a[i])<.3,ns=shut(0)?1:0,S1=a.filter((_,i)=>shut(i)).length
- const op=a.map((_,i)=>i).filter(i=>!shut(i)).sort((x,y)=>Math.abs(m[y])-Math.abs(m[x]))[0]??0,cl=a.map((_,i)=>i).filter(shut).sort((x,y)=>Math.abs(v[y])-Math.abs(v[x]))[0]
- const N=net(h,x,W.A,v,m,W.C,b,'SwiGLU'),q=add(h,`<div class="nb"><span>12 values</span>${bars(v,mx,'',{f:cl})}<span>gates</span><div class="gt" style="display:flex;gap:4px;height:40px">${a.map((x,i)=>`<i style="flex:1;border-radius:6px;background:var(--panel);position:relative;overflow:hidden;${i==cl?'box-shadow:0 0 0 2px var(--ink)':''}"><b style="position:absolute;left:0;right:0;bottom:0;height:0;transition:height .6s var(--ease);background:var(--gate)" data-h="${Math.max(4,Math.min(100,Math.max(0,x)/gm*100))}"></b></i>`).join('')}</div><span>passed on</span>${bars(m,mm,'',{f:cl})}<span>edit</span>${bars(b,Math.max(1,...b.map(Math.abs)))}</div>`),r=[...q.children],gb=[...q.querySelectorAll('.gt b')]
- const n=x=>sg(x.toFixed(2)),ex=cl==null?`For example ${n(v[op])} × ${n(a[op])} = ${n(m[op])}.`:`In the marked column, ${n(v[cl])} × ${n(a[cl])} = ${n(m[cl])}, so ${Math.abs(m[cl])<.1?'almost nothing gets through':'only a small part gets through'+(a[cl]<0?', with its sign flipped':'')}.`
- player(h,[`Turn the 8 numbers for “${me}” into 12 values it might pass on.`,`From the same row, make 12 gates. The taller the green bar, the more gets through. ${S1} of 12 are nearly shut.`,`Multiply each value by the gate below it. ${ex}`,'Mix what got through back down to 8 numbers. That is the edit.'],k=>{L(k);N([0,0,1,2][k]);r.forEach((e,j)=>e.style.opacity=(j>>1)<=k||j%2==0?1:.08);gb.forEach(e=>e.style.height=k>=1?e.dataset.h+'%':0)},3000)}
-/* mixture of experts: words are routed to two of four networks */
-function moe(h,s,me){const w=words(),n=S.row,r=row(s.r),p=row(s.p),pk=s.top,X=i=>33+i*66.8,Xe=i=>50+i*100,[e1,e2]=[...pk[n]].sort((a,b)=>p[b]-p[a]),cnt=[0,1,2,3].map(e=>pk.filter(t=>t.includes(e)).length),bz=[1,2,3,4].filter(e=>cnt[e-1]==Math.max(...cnt)),il=[1,2,3,4].filter(e=>!cnt[e-1])
- const E=eq(h,[['edit ='],[pct(p[e1]),[2,3],'router'],['× E'+(e1+1)+'(x)',[3],'its advice'],['+'],[pct(p[e2]),[2,3],'router'],['× E'+(e2+1)+'(x)',[3],'its advice']])
- const g=add(h,`<div><svg viewBox="0 0 400 262" role="img" aria-label="Words routed to experts"><g class="w"></g>${w.map((t,i)=>`<g class="t" style="transition:opacity .4s"><rect x="${X(i)-31}" y="4" width="62" height="32" rx="9" fill="${i==n?'var(--ink)':PAS[i]}"/><text x="${X(i)}" y="25" text-anchor="middle" style="${i==n?'fill:var(--on)':''}">${t}</text></g>`).join('')}<rect x="120" y="72" width="160" height="36" rx="11" fill="var(--norm)"/><text x="200" y="95" text-anchor="middle" style="font-size:16px">Router</text>${[0,1,2,3].map(i=>`<g class="e" style="transition:opacity .4s"><rect x="${Xe(i)-42}" y="178" width="84" height="48" rx="12" fill="var(--c)"/><text x="${Xe(i)}" y="200" text-anchor="middle" style="font-size:16px">Expert ${i+1}</text><text x="${Xe(i)}" y="218" text-anchor="middle">${SV[S.ffn]}</text><text class="n" x="${Xe(i)}" y="248" text-anchor="middle" style="font-size:15px"></text></g>`).join('')}</svg><div class="mxr" style="transition:opacity .4s"></div></div>`),T=[...g.querySelectorAll('.t')],X2=[...g.querySelectorAll('.e')],wires=g.querySelector('.w'),mx=g.querySelector('.mxr'),big=Math.max(...[e1,e2].flatMap(e=>row(s.ex[e]).map(v=>Math.abs(v*p[e]))),...row(s.b).map(Math.abs),.1)
- const down=(i,e,c,t)=>`<path d="M200 108C200 150 ${Xe(e)} 134 ${Xe(e)} 178" fill="none" stroke="${c}" stroke-width="${t}" stroke-linecap="round"/>`,up=(i,c)=>`<path d="M${X(i)} 36C${X(i)} 60 200 48 200 72" fill="none" stroke="${c}" stroke-width="4"/>`
- player(h,[`Four experts, each a complete small feed-forward network with ${SV[S.ffn]} inside. Sending every word through all of them would cost four times the work.`,`“${me}” goes to the router, which scores how well each expert suits it.`,`Only the best two are used: expert ${e1+1} and expert ${e2+1}. The percentages say how much each one’s advice will count.`,`Both experts suggest an edit. Expert ${e1+1}’s counts for ${pct(p[e1])}, expert ${e2+1}’s for ${pct(p[e2])}. Added together, that is the edit for “${me}”.`,`All six words at once. Each used two experts, so half the work of using all four. ${bz.length==4?'The load was even':bz.length>1?`Experts ${bz.join(' and ')} were the busiest`:`Expert ${bz[0]} was the busiest`}${il.length?`, and expert${il.length>1?'s':''} ${il.join(' and ')} had nothing to do`:''}. Real models are trained to spread the load.`],k=>{E(k)
-  const A=k==0?[]:k<4?[n]:[0,1,2,3,4,5];T.forEach((t,i)=>t.style.opacity=k==0||A.includes(i)?1:.3)
-  wires.innerHTML=k==0?'':k==1?up(n,'var(--ink)')+[0,1,2,3].map(e=>down(n,e,'var(--ink)',1.5)).join(''):k<4?up(n,'var(--ink)')+[e1,e2].map(e=>down(n,e,'var(--ink)',2+p[e]*12)).join(''):A.map(i=>up(i,i==n?'var(--ink)':PAS[i])+pk[i].map((e,j)=>`<g transform="translate(${(i-2.5)*4} 0)">${down(i,e,i==n?'var(--ink)':PAS[i],3.5)}</g>`).join('')).join('')
-  X2.forEach((e,i)=>{const used=k<2||(k<4?pk[n].includes(i):cnt[i]>0);e.style.opacity=used?1:.3;e.querySelector('.n').textContent=k==0?'':k==1?'fit '+sg(r[i].toFixed(1)):k<4?(used?pct(p[i]):'not used'):cnt[i]+(cnt[i]==1?' word':' words')})
-  mx.style.opacity=k>=3?1:.12;if(!mx.firstChild)mx.innerHTML=`<div class="nb"><span>expert ${e1+1}</span>${bars(row(s.ex[e1]).map(v=>v*p[e1]),big)}<span>expert ${e2+1}</span>${bars(row(s.ex[e2]).map(v=>v*p[e2]),big)}<span>edit</span>${bars(row(s.b),big)}</div>`},3000)}
-/* ---------- demo toolkit ---------- */
-const add=(p,h)=>{p.insertAdjacentHTML('beforeend',h);return p.lastElementChild}
-const mix=(v,a='var(--c)')=>`color-mix(in srgb,${a} ${Math.round(100*Math.min(1,Math.max(0,v)))}%,var(--panel))`
-const dv=v=>mix(Math.abs(v),v<0?'var(--lo)':'var(--hi)')
-const rnd=(a,b=0)=>{const x=Math.sin(a*127.1+b*311.7+3)*43758.5453;return(x-Math.floor(x))*2-1}
-const vec=(n,f)=>`<div class="vec">${Array.from({length:n},(_,i)=>`<i style="background:${dv(f(i))}"></i>`).join('')}</div>`
-let uid=0
-function ctl(p,label,min,max,step,val,fn,show=v=>v){const id='c'+uid++,e=add(p,`<div class="ctl"><label for="${id}">${label}</label><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}"><output for="${id}"></output></div>`),i=e.children[1]
- const go=()=>{e.children[2].textContent=show(+i.value);fn(+i.value)};i.oninput=go;go();return i}
-function chips(p,arr,on,fn){const e=add(p,'<div class="toks"></div>');const go=i=>{e.innerHTML=arr.map((t,j)=>`<button class="tk" aria-pressed="${i==j}">${t}</button>`).join('');[...e.children].forEach((b,j)=>b.onclick=()=>{go(j);fn(j);e.children[j].focus({preventScroll:true})})};go(on);return e}
-/* step player: play button + scrubber + caption */
-const PL='<path d="M8 5l11 7-11 7z"/>',PA='<path d="M8 5v14M16 5v14" stroke-width="4"/>'
-function player(p,caps,fn,ms=1900){const n=typeof caps=='function'?caps.n:caps.length-1,cap=typeof caps=='function'?caps:i=>caps[i],pop=!!p.closest('#dlg'),see=p.lastElementChild
- const e=add(p,`<div class="play"><button class="ic" aria-label="Play"><svg viewBox="0 0 24 24">${PL}</svg></button><input type="range" class="scrub" min="0" max="${n}" step="1" value="0" aria-label="Step"><p aria-live="polite"></p></div>`),[b,r,t]=e.children;let id=0,w=0,io=null
- const go=i=>{r.value=i;r.setAttribute('aria-valuetext',`Step ${i+1} of ${n+1}`);t.innerHTML=cap(i);fn(i)},hold=()=>{clearTimeout(w);io?.disconnect();io=null},stop=()=>{hold();clearTimeout(id);id=0;t.ariaLive='polite';b.setAttribute('aria-label','Play');b.firstElementChild.innerHTML=PL}
- /* each step stays up long enough to read its caption */
- const next=()=>{if(+r.value>=n)return stop();id=setTimeout(()=>{go(+r.value+1);next()},Math.max(ms,600+t.textContent.split(' ').length*230))}
- const play=now=>{hold();t.ariaLive='off';b.setAttribute('aria-label','Pause');b.firstElementChild.innerHTML=PA;if(+r.value>=n)go(0);else if(now)go(+r.value+1);next()}
- b.onclick=()=>id?stop():play(true);r.oninput=()=>{stop();go(+r.value)};r.onpointerdown=stop
- const from=pop?null:keepStep;if(!pop)keepStep=null;go(from==null?0:Math.min(from,n))
- /* reserve room for the longest caption, so nothing below moves while it plays */
- const fit=()=>{if(!t.isConnected)return;const g=add(e,`<p aria-hidden="true" style="position:absolute;visibility:hidden;min-height:0;width:${t.offsetWidth}px"></p>`);let m=0;for(let i=0;i<=n;i++){g.innerHTML=cap(i);m=Math.max(m,g.offsetHeight)}g.remove();t.style.minHeight=m+'px'},end=()=>{stop();removeEventListener('resize',fit)}
- fit();document.fonts?.ready.then(()=>{fit();pin()});addEventListener('resize',fit);(pop?kill2:kill).push(end)
- /* start by itself once the picture is on screen */
- if(!calm&&from==null){io=new IntersectionObserver(q=>{if(q.some(x=>x.isIntersecting)){io?.disconnect();io=null;w=setTimeout(play,700)}},{threshold:.35});io.observe(see||e)}
- return{go,redo:()=>fn(+r.value),stop,end}}
-/* ---------- demos ---------- */
-const TOK=[{"s":"The cat sat because it","by":[84,104,101,32,99,97,116,32,115,97,116,32,98,101,99,97,117,115,101,32,105,116],"lab":["T","h","e"," ","c","a","t"," ","s","a","t"," ","b","e","c","a","u","s","e"," ","i","t"],"merges":[{"c":[2],"r":258},{"c":[8],"r":264},{"c":[6,10],"r":265},{"c":[4],"r":269},{"c":[21],"r":270},{"c":[12],"r":275},{"c":[13],"r":307},{"c":[18],"r":325},{"c":[20],"r":340},{"c":[1],"r":464},{"c":[16],"r":559},{"c":[14],"r":639},{"c":[17],"r":682},{"c":[15],"r":780},{"c":[9],"r":3332},{"c":[5],"r":3797}],"T":[{"a":0,"b":3,"id":464},{"a":3,"b":7,"id":3797},{"a":7,"b":11,"id":3332},{"a":11,"b":19,"id":780},{"a":19,"b":22,"id":340}]},{"s":"Unbelievable tokenization!","by":[85,110,98,101,108,105,101,118,97,98,108,101,32,116,111,107,101,110,105,122,97,116,105,111,110,33],"lab":["U","n","b","e","l","i","e","v","a","b","l","e"," ","t","o","k","e","n","i","z","a","t","i","o","n","!"],"merges":[{"c":[13],"r":256},{"c":[24],"r":261},{"c":[21],"r":265},{"c":[17],"r":268},{"c":[14],"r":284},{"c":[11],"r":293},{"c":[23],"r":295},{"c":[22],"r":341},{"c":[9],"r":397},{"c":[4],"r":417},{"c":[6],"r":494},{"c":[19],"r":528},{"c":[10],"r":540},{"c":[20],"r":1634},{"c":[1],"r":3118},{"c":[16],"r":3464},{"c":[3],"r":6667},{"c":[7],"r":11203},{"c":[15],"r":11241}],"T":[{"a":0,"b":2,"id":3118},{"a":2,"b":5,"id":6667},{"a":5,"b":8,"id":11203},{"a":8,"b":12,"id":540},{"a":12,"b":18,"id":11241},{"a":18,"b":25,"id":1634},{"a":25,"b":26,"id":0}]},{"s":"naïve café 🙂","by":[110,97,195,175,118,101,32,99,97,102,195,169,32,240,159,153,130],"lab":["n","a","c3","af","v","e"," ","c","a","f","c3","a9"," ","f0","9f","99","82"],"merges":[{"c":[7],"r":269},{"c":[5],"r":303},{"c":[8],"r":1275},{"c":[1],"r":2616},{"c":[11],"r":2634},{"c":[14],"r":8582},{"c":[13],"r":12520},{"c":[9],"r":19945},{"c":[16],"r":25081},{"c":[3],"r":26884},{"c":[15],"r":32485},{"c":[4],"r":38776},{"c":[10],"r":40304}],"T":[{"a":0,"b":2,"id":2616},{"a":2,"b":6,"id":38776},{"a":6,"b":12,"id":40304},{"a":12,"b":17,"id":32485}]}]
-const PAS=[1,2,3,4,5,6,7].map(i=>`var(--w${i})`)
-const D={
-tokens(s,v){if(v=='bytes')return byteDemo(s);let k=0;const pick=add(s,'<div></div>'),box=add(s,'<div class="view" style="min-height:250px;padding-top:16px"></div>');let pl=null
- const show=()=>{if(pl)pl.end();[...s.querySelectorAll('.play')].forEach(e=>e.remove());const t=TOK[k],n=t.by.length
-  box.innerHTML=`<div style="display:flex;flex-wrap:wrap;align-content:start;row-gap:10px">${t.lab.map(l=>`<span class="f" style="transition:margin .35s var(--ease),border-radius .35s,background .35s;font-size:18px;font-weight:500;line-height:44px;height:44px;text-align:center;min-width:19px;padding:0 3px">${l==' '?'·':l}</span>`).join('')}</div><p style="margin:18px 0 8px"><span class="big"></span> <span class="w"></span></p><div class="toks ids"></div>`
-  const ch=[...box.firstChild.children],big=box.querySelector('.big'),w=box.querySelector('.w'),ids=box.querySelector('.ids')
-  const paint=cut=>{let c=-1;const st=ch.map((_,i)=>{if(cut.has(i))c++;return c});ch.forEach((e,i)=>{const a=cut.has(i),z=i==n-1||cut.has(i+1),l=a?10:0,r=z?10:0;e.style.background=PAS[(v=='bytes'?i:[...cut].filter(x=>x<=i).pop())%7];e.style.borderRadius=`${l}px ${r}px ${r}px ${l}px`;e.style.marginRight=z?'5px':'0'});big.textContent=cut.size;w.textContent=cut.size==1?'token':'tokens'}
-  const cap=i=>i==0?'Start with single bytes; the dot marks a space. Then replay the learned merges, earliest first. A lower ID was learned earlier.':i<=t.merges.length?`Merge ${i} makes piece ${num(t.merges[i-1].r)}.`:'No learned merge applies anymore. Each piece is swapped for its ID.';cap.n=t.merges.length+1
-  pl=player(s,cap,i=>{const cut=new Set(ch.keys());t.merges.slice(0,i).forEach(m=>m.c.forEach(c=>cut.delete(c)));paint(cut);ids.style.visibility=i>t.merges.length?'':'hidden';if(!ids.firstChild)ids.innerHTML=t.T.map(x=>`<span class="tk" style="background:${PAS[x.a%7]}">${num(x.id).replace(',','')}</span>`).join('')},900);const row0=box.firstChild;row0.style.minHeight=row0.offsetHeight+'px'}
- chips(pick,TOK.map(t=>t.s),0,i=>{k=i;show()});show();if(v=='bpe')add(s,'<p class="hint">Real merges and IDs from GPT-2’s vocabulary.</p>')},
-position(s,v){
- if(v=='rope'){const th=[1,.45,.2,.09];let p=1,k=3;const ord=n=>n+(['th','st','nd','rd'][n%100>10&&n%100<14?0:n%10]||'th')
-  const g=add(s,`<div class="view"><p style="margin-bottom:10px">“it” looks back at “${S.who}”. Each word brings a list of numbers, taken two at a time. Every pair is drawn as one arrow, in that word’s color.</p><div class="sent toks" style="align-items:start;min-height:62px;margin-bottom:12px"></div><svg viewBox="0 14 400 124" role="img" aria-label="Rotating query and key pairs">${th.map((t,i)=>`<g transform="translate(${50+i*100} 62)"><circle r="42" fill="var(--panel)"/><path class="arc" fill="var(--c)"/><g class="k"><path d="M0 0H36" stroke="var(--hi)" stroke-width="6" stroke-linecap="round"/></g><g class="q"><path d="M0 0H36" stroke="var(--ink)" stroke-width="6" stroke-linecap="round"/></g><text y="68" text-anchor="middle">pair ${i+1}</text></g>`).join('')}</svg><p class="f big" style="font-size:22px;text-align:center;margin-top:12px"></p><p class="mean" style="text-align:center;min-height:3.1em;margin-top:6px"></p></div>`)
-  const go=()=>{g.querySelectorAll('g[transform^=translate]').forEach((e,i)=>{const a=(p+k)*th[i],b=p*th[i],q=e.querySelector('.q'),kk=e.querySelector('.k');q.setAttribute('transform',`rotate(${-a*57.3})`);kk.setAttribute('transform',`rotate(${-b*57.3})`)
-    const df=(k*th[i])%(2*Math.PI),r=24,A=[r*Math.cos(b),-r*Math.sin(b)],B=[r*Math.cos(b+df),-r*Math.sin(b+df)];e.querySelector('.arc').setAttribute('d',k?`M0 0L${A}A${r} ${r} 0 ${df>Math.PI?1:0} 0 ${B}Z`:'')})
-   const m=th.reduce((a,t)=>a+Math.cos(k*t),0)/4,pill=(t,n,bg,fg)=>`<div style="text-align:center"><span class="tk" style="display:block;background:${bg};color:${fg}">${t}</span><span class="hint">${n}</span></div>`,gap=(n,t)=>n>0?`<span style="font-size:15px;line-height:34px;color:var(--soft)">${n} word${n>1?'s':''} ${t}</span>`:''
-   g.querySelector('.sent').innerHTML=gap(p,'before')+(k?pill(S.who,`key, ${ord(p+1)} word`,'var(--hi)','var(--ink)')+gap(k-1,'between'):'')+pill('it',`query, ${ord(p+k+1)} word`,'var(--ink)','var(--on)')
-   g.querySelector('.big').textContent=`Match from rotation: ${sg(m.toFixed(2))}`
-   g.querySelector('.mean').textContent=!k?'“it” is compared with itself. There is no distance, so the arrows overlap and the match is full.':m>.6?`The arrows still mostly line up, so being ${k} apart barely weakens the match.`:m>.15?`Some arrows have turned apart, so being ${k} apart weakens the match.`:`The arrows mostly disagree, so at ${k} apart rotation leaves little or no match.`}
-  ctl(s,'Move both words',0,40,1,1,x=>{p=x;go()});ctl(s,'Distance between',0,20,1,3,x=>{k=x;go()})
-  add(s,'<p style="margin-top:12px">Move both words along the sentence: every arrow spins, but the shaded gaps and the match stay the same. Then change the distance.</p><p style="margin-top:10px">To show position alone, both words start with identical arrows here. In a real model the starting arrows come from the words themselves, so the attention score mixes what the words are with how far apart they are.</p>');return}
- if(v=='alibi'){let h=2;const N=8,g=add(s,`<div class="view"><div class="mx" style="grid-template-columns:repeat(${N},minmax(0,1fr))">${'<span class="c"></span>'.repeat(N*N)}</div></div>`),c=[...g.querySelectorAll('.c')]
-  ctl(s,'Head',1,8,1,3,x=>{h=x;const m=2**-h;c.forEach((e,i)=>{const r=i/N|0,q=i%N;e.textContent=q>r?'':((r-q)*m?'−'+((r-q)*m).toFixed(m<.1?2:1):'0');e.style.background=q>r?'transparent':mix(1-(r-q)*m/2.2)})},x=>x+' of 8')
-  add(s,'<p style="margin-top:12px">Each row is a token looking back. Zero means no penalty. Slide through the heads: head 1 barely looks past its neighbors, while head 8 hardly notices distance.</p>');return}
- if(v=='rel'){const N=8,F=[d=>1.4*Math.exp(-((d-1)**2)/.5)-.35,d=>.9-.32*d,d=>1.5*Math.exp(-((d-3)**2)/1.2)-.4,d=>d==0?-1.1:.25+.09*d],g=add(s,`<div class="view"><div class="mx" style="grid-template-columns:repeat(${N},minmax(0,1fr))">${'<span class="c"></span>'.repeat(N*N)}</div></div>`),c=[...g.querySelectorAll('.c')]
-  ctl(s,'Head',1,4,1,1,x=>c.forEach((e,i)=>{const r=i/N|0,q=i%N,b=F[x-1](r-q);e.textContent=q>r?'':(b>=0?'+':'−')+Math.abs(b).toFixed(1);e.style.background=q>r?'transparent':dv(b/1.5)}),x=>x+' of 4')
-  add(s,'<p style="margin-top:12px">Each row is a token looking back. Pink raises the match, blue lowers it. Head 1 prefers the previous token and head 3 one that is three back: patterns that ALiBi cannot learn. In the real model the numbers also shift with the token doing the looking.</p><p class="hint">Made-up values, to show the kind of pattern a head can learn.</p>');return}
- if(v=='nope'){const N=8,g=add(s,`<div class="view"><div class="mx" style="grid-template-columns:repeat(${N},minmax(0,1fr))">${Array.from({length:N*N},(_,i)=>`<span class="c" style="background:var(--panel)"></span>`).join('')}</div></div>`),c=[...g.querySelectorAll('.c')]
-  const cap=i=>i?`Token ${i} can see ${i} token${i>1?'s':''}, so an even spread gives each ${i==1?'all':'1/'+i} of its attention. That number alone hints at its position.`:'No position signal is added anywhere. The causal mask is all there is.';cap.n=N
-  player(s,cap,k=>c.forEach((e,i)=>{const r=(i/N|0)+1,on=i%N<r;e.style.background=on?(r==k?'var(--c)':'var(--panel)'):'transparent';e.textContent=on&&r==k?(r==1?'1':'1/'+r):''}),1100);return}
- const n=24,sin=v=='sin',f=(p,i)=>sin?(i%2?Math.cos:Math.sin)(p/10000**(2*(i>>1)/n)):.75*Math.sin(p*(.12+.1*Math.abs(rnd(i,9)))+6*rnd(i,4))+.25*rnd(p,i)
- const N=20,g=add(s,`<div class="view"><p class="hint" style="margin-bottom:6px">${sin?'Fixed':'Trained'} position table: one row per position</p><div class="tb" style="display:grid;gap:2px">${Array.from({length:N},(_,p)=>`<div class="vec" style="gap:2px;transition:opacity .2s">${Array.from({length:n},(_,i)=>`<i style="height:9px;border-radius:3px;background:${dv(f(p,i))}"></i>`).join('')}</div>`).join('')}</div><div class="sm" style="margin-top:14px"></div></div>`),rows=[...g.querySelector('.tb').children],sm=g.querySelector('.sm')
- ctl(s,'Position',0,24,1,3,p=>{rows.forEach((r,i)=>r.style.opacity=i==p?1:.35);const G=(l,h)=>`<div class="row" style="grid-template-columns:86px minmax(0,1fr)"><span>${l}</span>${h}</div>`,ok=sin||p<N
-  sm.innerHTML=G('Token',vec(n,i=>rnd(7,i)*.8))+G('+ position',ok?vec(n,i=>f(p,i)):'<b>No row for this position</b>')+G('= input',ok?vec(n,i=>(rnd(7,i)*.8+f(p,i))/1.5):'<b>The model stops here</b>')})
- add(s,`<p style="margin-top:12px">${sin?'The left columns flicker quickly, the right ones barely change. Positions past the drawn table still work, because the formula never runs out.':'Slide past 19. This toy table has 20 rows, and there is nothing to look up beyond the last one.'}</p>`)},
-'norm-placement'(s,v){const pre=v!='post',y=78,B=(x,yy,t,c,w=52)=>`<rect x="${x-w/2}" y="${yy-15}" width="${w}" height="30" rx="9" fill="${c}"/><text x="${x}" y="${yy+5}" text-anchor="middle">${t}</text>`
- const L=[0,1].map(i=>{const o=20+i*190,z=150;return`<path d="M${o} ${y}V${z}H${o+130}V${y}" fill="none" stroke="var(--ink)" stroke-width="3" opacity=".35"/>${v=='post'?B(o+66,z,i?'FFN':'Attn',i?'var(--ffn)':'var(--attn)')+`<g class="hit">${B(o+162,y,'norm','var(--norm)',46)}</g>`:v=='pre'?B(o+34,z,'norm','var(--norm)')+B(o+96,z,i?'FFN':'Attn',i?'var(--ffn)':'var(--attn)'):B(o+16,z,'norm','var(--norm)',40)+B(o+65,z,i?'FFN':'Attn',i?'var(--ffn)':'var(--attn)',42)+B(o+114,z,'norm','var(--norm)',40)}<circle cx="${o+130}" cy="${y}" r="11" fill="var(--ink)"/><path d="M${o+124} ${y}h12M${o+130} ${y-6}v12" stroke="var(--on)" stroke-width="3"/>`}).join('')
- add(s,`<div class="view"><svg viewBox="0 0 400 200" role="img" aria-label="Main path and sublayers"><path d="M0 ${y}H400" stroke="var(--ink)" stroke-width="7"/><text x="4" y="36">Main path</text>${L}<circle class="dot" r="9" cy="${y}" cx="0" fill="var(--hi)" stroke="var(--panel)" stroke-width="3"/></svg><p class="f big" style="font-size:20px;margin-top:8px"></p></div>`)
- const dot=s.querySelector('.dot'),t=s.querySelector('.big');if(calm)t.textContent=pre?'Main path: never rescaled':'Main path: rescaled after every sublayer'
- else{let on=1,t0=0;kill.push(()=>on=0);const f=q=>{if(!on)return;t0=t0||q;const x=((q-t0)/9)%470;dot.setAttribute('cx',Math.min(x,400));const n=pre?0:(x>182)+(x>372);t.textContent=`Times rescaled on the main path: ${n}`;requestAnimationFrame(f)};requestAnimationFrame(f)}
- add(s,`<p style="margin-top:12px">${pre?'The dot is the running signal. It passes both sublayers and only ever has things added to it.':'The dot has to pass through a norm after every sublayer. Over dozens of layers those rescalings pile up, for gradients too.'}</p>`)},
-attention(s,v){const body=add(s,'<div></div>');
- const heads=()=>{const n=8,X=i=>25+i*50,G={mha:i=>i,gqa:i=>(i>>1<<1)+.5,mqa:()=>3.5,mla:()=>3.5},cnt={mha:16,gqa:8,mqa:2,mla:2.875},t=G[v]
-  body.innerHTML=`<svg viewBox="0 0 400 230" role="img" aria-label="Query heads linked to key and value heads">${Array.from({length:n},(_,i)=>`<path class="ln" stroke="${v=='mla'?'var(--loop)':'var(--ink)'}" ${v=='mla'?'stroke-dasharray="5 5"':''} stroke-width="3" fill="none"/>`).join('')}${v=='mla'?`<rect x="100" y="146" width="200" height="40" rx="12" fill="var(--pos)"/><text x="200" y="171" text-anchor="middle">cached latent</text>`:Array.from({length:n},(_,i)=>`<g class="kv"><rect x="-20" y="146" width="40" height="40" rx="11" fill="var(--tok)"/><text y="171" text-anchor="middle">KV</text></g>`).join('')}${Array.from({length:n},(_,i)=>`<circle cx="${X(i)}" cy="36" r="20" fill="${PAS[i%7]}"/><text x="${X(i)}" y="41" text-anchor="middle">Q${i+1}</text>`).join('')}<text x="200" y="218" text-anchor="middle">${v=='mla'?'every head rebuilds its own K and V from it':{mha:'8 key/value heads for 8 queries',gqa:'group size 2: 4 key/value heads for 8 queries',mqa:'1 key/value head for 8 queries'}[v]}</text></svg><p style="margin:8px 0 8px">KV cache per token</p>${['mha','gqa','mqa','mla'].map(k=>`<div class="row" style="grid-template-columns:86px minmax(0,1fr) 44px;${k==v?'font-weight:700':''}"><span style="line-height:1.25">${M.attention.o[k][0]}${k=='gqa'?'<span class="hint" style="display:block;font-weight:400">group size 2</span>':''}</span><div><div class="hb" style="width:${barTab?cnt[k]/16*100:0}%;background:${k==(barTab||v)?'var(--hi)':'var(--panel)'}" data-k="${k}" data-w="${cnt[k]/16*100}"></div></div><span>${k=='mha'?'100%':k=='gqa'?'50%':k=='mqa'?'13%':'18%'}</span></div>`).join('')}<p class="hint">Toy setup: 8 heads of 64, a GQA group size of 2 (two queries share one key/value head), an MLA latent of 160 plus 24 for RoPE. Real models vary the group and latent sizes.</p>`
-  const kv=[...body.querySelectorAll('.kv')],ln=[...body.querySelectorAll('.ln')];let on=1;kill.push(()=>on=0);const pos=p=>{for(let i=0;i<n;i++){const x=X(i)+(X(t(i))-X(i))*p;if(kv[i])kv[i].setAttribute('transform',`translate(${x})`);ln[i].setAttribute('d',`M${X(i)} 56C${X(i)} 96 ${v=='mla'?120+i*23:x} 106 ${v=='mla'?120+i*23:x} 146`)}}
-  const T0=performance.now()+500,f=q=>{if(!on)return;const p=calm?1:Math.min(1,Math.max(0,(q-T0)/900));pos(p*p*(3-2*p));if(p<1)requestAnimationFrame(f)};pos(calm?1:0);if(!calm)requestAnimationFrame(f)
-  const w=setTimeout(()=>body.querySelectorAll('.hb').forEach(e=>{e.style.width=e.dataset.w+'%';e.style.background=e.dataset.k==v?'var(--hi)':'var(--panel)'}),60);barTab=v;kill.push(()=>clearTimeout(w))}
- heads()},
-sampling(s,v){const w=[' was',' slept',' ran',' had',' purred',' is',' looked',' banana'],p=[.42,.19,.13,.1,.07,.05,.03,.01];let keep=[],q=[],id=0;kill.push(()=>clearInterval(id))
- const g=add(s,`<div class="view"><p style="margin-bottom:10px">The cat sat because it <b class="pick" style="background:var(--c);border-radius:8px;padding:3px 9px">…</b></p>${w.map((t,i)=>`<div class="row" style="grid-template-columns:70px minmax(0,1fr) 46px"><span>${t}</span><div style="background:var(--panel);border-radius:7px"><div class="hb"></div></div><span class="f"></span></div>`).join('')}</div>`),r=[...g.querySelectorAll('.row')],pick=g.querySelector('.pick')
- const go=x=>{const top=p[0];let c=0;keep=p.map((a,i)=>v=='greedy'?i==0:v=='topk'?i<x:v=='minp'?a>=x*top-1e-9:(c+=a,c-a<x-1e-9));const t=p.reduce((a,b,i)=>a+(keep[i]?b:0),0);q=p.map((a,i)=>keep[i]?a/t:0)
-  r.forEach((e,i)=>{const b=e.querySelector('.hb');b.style.width=(keep[i]?q[i]:p[i])*100+'%';b.style.background=keep[i]?'var(--ok)':'var(--idle)';e.style.opacity=keep[i]?1:.8;e.lastElementChild.textContent=keep[i]?Math.round(q[i]*100)+'%':'cut'});pick.textContent='…'}
- if(v=='greedy')go();if(v=='topk')ctl(s,'Keep k',1,8,1,3,go);if(v=='topp')ctl(s,'Keep top p',.1,1,.05,.75,go,x=>Math.round(x*100)+'%');if(v=='minp')ctl(s,'Fraction of top',.02,1,.02,.2,go,x=>Math.round(x*100)+'%')
- const b=add(s,`<button class="btn" style="margin-top:12px">Pick a token</button>`);b.onclick=()=>{clearInterval(id);let u=Math.random(),j=q.findIndex(a=>(u-=a)<0);if(j<0)j=0;const ks=q.map((a,i)=>a?i:-1).filter(i=>i>=0);let n=calm?0:10;const f=()=>{const h=n>0?ks[n%ks.length]:j;r.forEach((e,i)=>e.style.background=i==h?'var(--panel)':'');r.forEach(e=>e.style.borderRadius='8px');pick.textContent=w[h];if(n--<=0)clearInterval(id)};id=setInterval(f,75);f()}
- add(s,`<p style="margin-top:12px">${v=='greedy'?'Pick as often as you like: greedy decoding never changes its mind.':'Pick a few times. Tokens that were cut can never appear, and the rest are rescaled to fill the gap.'}</p><p class="hint">Made-up probabilities.</p>`)},
-tensor(s){if(!ready()){add(s,'<p>The toy model is still training. This opens in a moment.</p>');return}const an=['cat','dog','bird'],T=an.map(a=>{const r=[];Toy.forward({...S,off:{}},W,['The',a,'sat','because','it','was'].map(t=>Toy.VOC.indexOf(t)),r);return r.find(q=>q.k=='r1').b});let rx=-18,ry=-32,st=0
- /* the six outside faces of the block: columns, rows, placement, value at column x and row y */
- const at3=(z,y,x)=>T[z].d[y*8+x],FACES=[[8,6,'translateZ(45px)',(x,y)=>at3(0,y,x)],[8,6,'rotateY(180deg) translateZ(45px)',(x,y)=>at3(2,y,7-x)],[3,6,'rotateY(90deg) translateZ(120px)',(x,y)=>at3(x,y,7)],[3,6,'rotateY(-90deg) translateZ(120px)',(x,y)=>at3(2-x,y,0)],[8,3,'rotateX(90deg) translateZ(84px)',(x,y)=>at3(2-y,0,x)],[8,3,'rotateX(-90deg) translateZ(84px)',(x,y)=>at3(y,5,x)]]
- const v=add(s,`<div class="view" style="height:300px;display:grid;place-items:center;perspective:900px;touch-action:pan-y;cursor:grab;user-select:none" tabindex="0" role="img" aria-label="Block of 3 sentences by 6 words by 8 numbers. Arrow keys turn it."><div class="cube" style="position:relative;width:240px;height:168px;transform-style:preserve-3d;transition:transform .5s var(--ease)">${FACES.map(([w,h,tf,f])=>`<div class="sl" style="position:absolute;width:${w==3?90:240}px;height:${h==3?90:168}px;left:${w==3?75:0}px;top:${h==3?39:0}px;transform:${tf};backface-visibility:hidden;display:grid;grid-template-columns:repeat(${w},1fr);grid-template-rows:repeat(${h},1fr);gap:2px;transition:opacity .4s,background .4s">${Array.from({length:w*h},(_,i)=>f(i%w,i/w|0)).map((x,i)=>`<i data-i="${i}" style="border-radius:4px;background:${dv(x/2)};box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 12%,transparent);transition:opacity .5s"></i>`).join('')}</div>`).join('')}</div></div>`),c=v.firstElementChild,sl=[...c.children]
- const pose=()=>{c.style.transform=st==3?`rotateX(${rx}deg) rotateY(${ry}deg) scaleZ(1)`:'rotateX(0deg) rotateY(0deg) scaleZ(.01)'}
- player(s,['One number. On its own it says very little.','A row of 8 numbers: everything the model knows about the word “was” right now. This is also called a vector.','A grid of 6 words × 8 numbers: the whole sentence. This is also called a matrix, and it is the shape you see at every step on the main page.','A block of 3 sentences × 6 words × 8 numbers. “The cat sat…” is at the front, then “The dog sat…”, and “The bird sat…” is at the back. Drag to turn it.'],k=>{st=k;sl.forEach((e,z)=>{e.style.opacity=z==0||k==3?1:0;e.style.background=k==3?'color-mix(in srgb,var(--ink) 25%,var(--panel))':'transparent';if(z==0)[...e.children].forEach((q,i)=>q.style.opacity=k==0?+(i==41):k==1?+(i>=40):1)});pose()},2600)
- v.onkeydown=e=>{const d={ArrowLeft:[0,-15],ArrowRight:[0,15],ArrowUp:[15,0],ArrowDown:[-15,0]}[e.key];if(!d||st!=3)return;e.preventDefault();rx=Math.max(-70,Math.min(70,rx+d[0]));ry+=d[1];pose()}
- v.onpointerdown=e=>{const x=e.clientX,y=e.clientY,a=rx,b=ry;if(st!=3)return;c.style.transition='none';const mv=q=>{ry=b+(q.clientX-x)*.5;rx=Math.max(-70,Math.min(70,a-(q.clientY-y)*.4));pose()},up=()=>{c.style.transition='';removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up)};addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)}
- add(s,'<p style="font-size:15px;margin-top:12px">The third dimension can be many sentences at once (a batch), as here, or the separate heads inside attention. With both, heads become a 4th dimension: sentences × words × heads × numbers per head.</p>')},
-}
-/* one character at a time drops into its bytes */
-function byteDemo(s){let k=2,pl=null;const enc=new TextEncoder(),pick=add(s,'<div></div>'),box=add(s,'<div class="view" style="min-height:270px;padding-top:16px"></div>')
- const show=()=>{pl?.end();s.querySelectorAll('.play').forEach(e=>e.remove());const t=TOK[k],ch=[...t.s],B=ch.map(c=>[...enc.encode(c)]),n=t.by.length
-  box.innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:12px 6px">${ch.map((c,i)=>`<div class="cg" style="display:grid;justify-items:center;gap:7px;transition:opacity .3s"><span class="f" style="font-size:22px;font-weight:500;line-height:38px;height:38px;width:100%;min-width:34px;text-align:center;border-radius:10px;background:${PAS[i%7]};transition:transform .3s var(--spring)">${c==' '?'·':c}</span><div style="display:flex;gap:3px">${B[i].map(b=>`<b class="f by" style="font-weight:500;font-size:14px;line-height:28px;min-width:32px;text-align:center;border-radius:8px;background:var(--panel);box-shadow:inset 0 -3px 0 ${PAS[i%7]};transition:opacity .35s,transform .4s var(--spring)">${b}</b>`).join('')}</div></div>`).join('')}</div><div class="cmp" style="margin-top:18px;transition:opacity .4s"><div class="wb" style="grid-template-columns:70px minmax(0,1fr) 84px"><span>Bytes</span><div><b style="width:100%;background:var(--gold)"></b></div><span>${n} tokens</span><span>BPE</span><div><b style="width:${t.T.length/n*100}%;background:var(--gold)"></b></div><span>${t.T.length} tokens</span></div></div>`
-  const g=[...box.querySelectorAll('.cg')],cap=i=>i==0?'Computers already store text as bytes, which are numbers from 0 to 255. A byte tokenizer uses those directly.':i<=ch.length?(ch[i-1]==' '?'A space is a byte too: 32.':`“${ch[i-1]}” is stored as ${B[i-1].length==1?'one byte':B[i-1].length+' bytes'}: ${B[i-1].join(', ')}.`):`That gives ${n} tokens, where BPE needs ${t.T.length}. Nothing had to be learned, but every later step has more to process.`;cap.n=ch.length+1
-  pl=player(s,cap,i=>{g.forEach((e,j)=>{e.style.opacity=i==0||i>ch.length||j<i?1:.45;e.firstElementChild.style.transform=j==i-1?'translateY(-5px)':'';e.querySelectorAll('.by').forEach(b=>{b.style.opacity=j<i?1:0;b.style.transform=j<i?'':'translateY(-26px)'})});box.querySelector('.cmp').style.opacity=i>ch.length?1:0},620)}
- chips(pick,TOK.map(t=>t.s),k,i=>{k=i;show()});show()}
-/* ---------- popups: compare variants, tensor, export ---------- */
-let cur=null,view=null,kill2=[],back=null,barTab=''
-const dlg=$('dlg'),POPS=['tokens','tensor','position','norm-placement','attention','sampling']
-function open(id,from){if(!M[id])return;if(from)back=from;cur=id;barTab='';const m=M[id];view=KEYS.includes(m.k)?S[m.k]:id=='sampling'?'topp':Object.keys(m.o)[0];dlg.style.setProperty('--c',`var(--${m.c})`);$('dt').textContent=m.n;$('prev').style.display=$('next').style.display='';show(from);render();if(location.hash.slice(1)!=id)history.replaceState(null,'','#'+id)}
-function show(from){if(!dlg.open){dlg.showModal();if(!calm){const q=from?.getBoundingClientRect(),r=dlg.getBoundingClientRect(),dx=q?q.left+q.width/2-r.left-r.width/2:0,dy=q?q.top+q.height/2-r.top-r.height/2:40;dlg.animate([{transform:`translate(${dx}px,${dy}px) scale(.3,.15)`,opacity:.3},{transform:'none',opacity:1}],{duration:320,easing:'cubic-bezier(.25,1.12,.45,1)'})}}dlg.scrollTop=0}
-const clear2=()=>{kill2.forEach(f=>f());kill2=[]}
-function render(){const m=M[cur],o=m.o[view],ks=Object.keys(m.o),sw=KEYS.includes(m.k);$('tabs').style.display=ks.length>1?'':'none';$('tabs').innerHTML=ks.map(k=>`<button data-tab="${k}" aria-pressed="${k==view}">${o&&m.o[k][0]}</button>`).join('');document.querySelector('.cols').className='cols'
- $('txt').innerHTML=`${ks.length>1?`<h3>${o[0]=='None'?'No position encoding':o[0]}</h3>`:''}<p>${o[2]}</p>${o[3]?`<div class="eq">${o[3]}</div>`:''}${sw?`<button class="btn use" id="use" ${S[m.k]==view?'aria-disabled="true"':''}>${S[m.k]==view?'In your model':'Use in my model'}</button>`:''}${o[4].length?`<div><h3 style="font-size:17px">Papers</h3><ul>${o[4].map(link).join('')}</ul></div>`:''}`
- clear2();const s=$('stage');s.innerHTML='';const k=kill,l=S.lvl;kill=kill2;D[cur](s,view);kill2=kill;kill=k}
-function exportPop(from){cur='export';back=from;clear2();dlg.style.setProperty('--c','var(--out)');$('dt').textContent='Export as PyTorch';$('prev').style.display=$('next').style.display='none';$('tabs').style.display='none';document.querySelector('.cols').className='cols one'
- const t=pyFile(S,S.base);$('stage').innerHTML='<pre style="max-height:52dvh"><code></code></pre>';$('stage').querySelector('code').textContent=t;$('txt').innerHTML='<p>Your design as one file that runs with PyTorch 2.4 or newer. It starts untrained, at laptop size, and builds the pieces you chose. Steps you removed are put back.</p><button class="btn use" id="copy">Copy code</button>'
- $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(t);$('copy').textContent='Copied'}catch{getSelection().selectAllChildren($('stage').querySelector('code'));$('copy').textContent='Selected, press copy'}};show(from)}
-$('close').onclick=()=>dlg.close();dlg.onclick=e=>{if(e.target==dlg)dlg.close()}
-dlg.addEventListener('close',()=>{if(dlg.open)return;clear2();$('stage').innerHTML='';const p=cur;cur=null;history.replaceState(null,'','#build');(back?.isConnected?back:document.querySelector(`#st [data-pop="${p}"]`)||document.querySelector(`[data-pop="${p}"]`)||$('exp'))?.focus({preventScroll:true})})
-const hop=n=>open(POPS[(POPS.indexOf(cur)+n+POPS.length)%POPS.length]);$('prev').onclick=()=>hop(-1);$('next').onclick=()=>hop(1)
-/* ---------- events ---------- */
-function at(k,move){S.at=k;S.wired='';keep(()=>{head();drawMap();stage(move)});/* a new step starts at its top */if(innerWidth<=700?move!=1||$('st').getBoundingClientRect().top<0:document.querySelector('main').getBoundingClientRect().top<-60)(innerWidth<=700?$('st'):document.querySelector('main')).scrollIntoView({behavior:calm?'auto':'smooth',block:'start'})}
-function set(k,v){if(S[k]===v)return;S[k]=v;S.off={};build()}
-document.addEventListener('click',e=>{const b=e.target.closest('button,[role=button]');if(!b)return;const q=b.dataset,refocus=s=>document.querySelector(s)?.focus({preventScroll:true})
- if(q.pop)open(q.pop,b);else if(q.go){at(q.go,2);refocus(`[data-go="${q.go}"]`)}
- if(q.step){const i=REC.findIndex(s=>s.k==S.at)+ +q.step;if(REC[i])at(REC[i].k,+q.step);else at('tok',2);}
- if(q.row){keepStep=+(document.querySelector('#st .scrub')?.value??0);S.row=+q.row;stage();keepStep=null;refocus(`[data-row="${q.row}"]`)}if(q.head){keepStep=+(document.querySelector('#st .scrub')?.value??0);S.head=+q.head;stage();keepStep=null;refocus(`[data-head="${q.head}"]`)}
- if(q.set){set(q.set,q.val);refocus(`[data-set="${q.set}"][data-val="${q.val}"]`)}if(q.pull)pull(q.pull)
- if(q.who&&q.who!=S.who){S.cmp=S.who;S.who=q.who;if(S.at=='tok')S.at='emb';go();refocus(`[data-who="${q.who}"]`)}if(b.id=='hide'){S.cmp='';go()}
- if(q.pass){keepStep=+(document.querySelector('#st .scrub')?.value??0);S.pass=+q.pass;go();keepStep=null}
- if(q.base){S={...S,...BASE[q.base],base:q.base,off:{},T:1,pass:1};build()}if(q.lvl){S.lvl=q.lvl;head();stage();refocus(`[data-lvl="${q.lvl}"]`)}
- if(q.tab){view=q.tab;render();refocus(`[data-tab="${view}"]`)}
- if(b.id=='undo'){S={...S,...BASE[S.base],off:{},T:1};build();$('exp').focus({preventScroll:true})}if(b.id=='exp')exportPop(b);if(b.id=='use'&&b.ariaDisabled!='true'){set(M[cur].k,view);b.ariaDisabled='true';b.textContent='In your model'}})
-document.addEventListener('keydown',e=>{if((e.key=='Enter'||e.key==' ')&&e.target.matches?.('g[role=button]')){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}})
-addEventListener('resize',pin)
-document.addEventListener('toggle',e=>{if(e.target.id=='more'){S.more=e.target.open;pin()}},true)
-function start(x){S=clean(x);build();const h=location.hash.slice(1);if(POPS.includes(h))open(h)}
-window.claude?.hot?.snapshot?.(()=>S)
-window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data)
-addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(POPS.includes(h)){if(h!=cur)open(h)}else if(dlg.open)dlg.close()})
-}
-</script></body></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>What makes an LLM?</title>
+    <meta
+      name="description"
+      content="Follow one sentence through a tiny, working language model. Swap its parts, remove steps, and see how the next word changes."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="What makes an LLM?" />
+    <meta
+      property="og:description"
+      content="Follow one sentence through a tiny, working language model. Swap its parts and see how the next word changes."
+    />
+    <meta name="twitter:card" content="summary" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23fdeaf1'/%3E%3Crect x='6' y='5' width='20' height='6' rx='2' fill='%23cbbeff'/%3E%3Crect x='6' y='13' width='20' height='6' rx='2' fill='%23ff8fb5'/%3E%3Crect x='6' y='21' width='20' height='6' rx='2' fill='%2398d1ff'/%3E%3C/svg%3E"
+    />
+    <link rel="preload" href="fonts/fredoka.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="fonts/nunito-sans.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="css/page.css" />
+    <link rel="stylesheet" href="css/diagram-and-header.css" />
+    <link rel="stylesheet" href="css/step-panel.css" />
+    <link rel="stylesheet" href="css/popups.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div class="r1">
+          <div>
+            <h1>What makes an LLM?</h1>
+            <p class="sub">
+              A large language model (LLM) writes by predicting the next token (a word or part of a word),
+              again and again. This is a tiny working one, trained on nine short sentences. Swap its parts and
+              see what changes.
+            </p>
+          </div>
+          <div class="seg" id="lvl" role="group" aria-label="How much detail"></div>
+        </div>
+        <div class="prompt">
+          <span>The</span>
+          <div class="seg" id="who" role="group" aria-label="Animal"></div>
+          <span>sat</span><span>because it was</span><span id="ans" role="status">…</span
+          ><span id="why"></span>
+        </div>
+        <div class="mods">
+          <span class="f" style="font-weight: 500">Built like</span>
+          <div class="seg" id="base" role="group" aria-label="Starting model"></div>
+          <span id="chg"></span>
+        </div>
+      </header>
+    </div>
+    <main class="wrap">
+      <section class="map" aria-label="Model diagram"><div id="map"></div></section>
+      <section id="st" aria-label="What this piece does"></section>
+    </main>
+    <footer class="wrap">
+      <h2>Keep exploring</h2>
+      <div>
+        <section>
+          <a href="https://poloclub.github.io/transformer-explainer/" target="_blank" rel="noopener"
+            >Transformer Explainer</a
+          >
+          <p>
+            From Georgia Tech. Type your own sentence and watch a full GPT-2 predict the next word, live in
+            the browser.
+          </p>
+        </section>
+        <section>
+          <a href="https://sebastianraschka.com/llm-architecture-gallery/" target="_blank" rel="noopener"
+            >LLM Architecture Gallery</a
+          >
+          <p>
+            By Sebastian Raschka. Diagrams of many released models, with a tool to compare two side by side.
+          </p>
+        </section>
+      </div>
+    </footer>
+    <dialog id="dlg" aria-labelledby="dt">
+      <div class="hd">
+        <h2 id="dt"></h2>
+        <div>
+          <button class="ic" id="prev" aria-label="Previous block">
+            <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg></button
+          ><button class="ic" id="next" aria-label="Next block">
+            <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></svg></button
+          ><button class="ic" id="close" aria-label="Close">
+            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
+      </div>
+      <div class="tabs" id="tabs"></div>
+      <div class="cols">
+        <div class="stage" id="stage"></div>
+        <div class="txt" id="txt"></div>
+      </div>
+    </dialog>
+    <script src="js/papers.js"></script>
+    <script src="js/modules.js"></script>
+    <script src="js/toy-model.js"></script>
+    <script src="js/text.js"></script>
+    <script src="js/export-pytorch.js"></script>
+    <script src="js/pretrained.js"></script>
+    <script src="js/app.js"></script>
+    <script src="js/diagram.js"></script>
+    <script src="js/step-panel.js"></script>
+    <script src="js/toolkit.js"></script>
+    <script src="js/popup-demos.js"></script>
+    <script src="js/popups.js"></script>
+    <script src="js/events.js"></script>
+  </body>
+</html>

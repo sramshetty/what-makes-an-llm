@@ -1,0 +1,112 @@
+.seg {
+  display: inline-flex;
+  background: var(--panel);
+  border-radius: 14px;
+  padding: 4px;
+  gap: 2px;
+  max-width: 100%;
+}
+.seg button {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 11px;
+  font-weight: 500;
+  font-size: 15px;
+  line-height: 1.15;
+  transition: background 0.2s;
+}
+.seg button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--on);
+}
+header {
+  padding-block: 22px 16px;
+  display: grid;
+  gap: 16px;
+}
+.r1 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  align-items: center;
+  justify-content: space-between;
+}
+h1 {
+  font-size: clamp(30px, 4vw, 40px);
+}
+.sub {
+  margin-top: 6px;
+  color: var(--soft);
+  max-width: 64ch;
+}
+.r1 > div:first-child {
+  flex: 1 1 320px;
+}
+.prompt {
+  background: var(--panel);
+  border-radius: 22px;
+  padding: 14px 20px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  font:
+    500 clamp(20px, 2.7vw, 28px)/1.3 Fredoka,
+    sans-serif;
+}
+.prompt .seg {
+  background: color-mix(in srgb, var(--tok) 35%, var(--panel));
+}
+.prompt .seg button {
+  font:
+    500 clamp(18px, 2.4vw, 24px)/1 Fredoka,
+    sans-serif;
+  padding: 0 12px;
+}
+.prompt .seg [aria-pressed="true"] {
+  background: var(--tok);
+  color: var(--ink);
+  box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--tok) 82%, var(--edge));
+}
+#ans {
+  background: var(--out);
+  border-radius: 12px;
+  padding: 4px 14px;
+  min-width: 4.6em;
+  text-align: center;
+  transition: background 0.3s;
+}
+#ans.bad {
+  background: var(--bad);
+}
+#why {
+  font:
+    400 16px/1.4 "Nunito Sans",
+    sans-serif;
+  color: var(--soft);
+  flex: 1 1 210px;
+}
+@media (min-width: 701px) {
+  #why {
+    display: grid;
+    align-content: center;
+    min-height: 4.2em;
+  }
+}
+.mods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+}
+#chg {
+  font-size: 15px;
+}
+.ln {
+  min-height: 44px;
+  font-weight: 500;
+  font-size: 15px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--link);
+}
