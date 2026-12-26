@@ -117,7 +117,7 @@ function drawStage(move) {
   if (id == "attention" || id == "feed-forward") {
     g = gridRow([
       ["What comes in", stepGrid(s, "a"), "", "bef"],
-      ["Suggested edit", stepGrid(s, "b"), "→", "aft"],
+      ["Output", stepGrid(s, "b"), "→", "aft"],
     ]);
   }
   if (id == "residual") {
@@ -147,7 +147,7 @@ function drawStage(move) {
     ]);
   }
   const txt = s.off
-    ? `This step is removed, so ${id == "norm" ? "the rows pass through unchanged" : id == "residual" ? "the edit replaces the row instead of being added to it" : id == "position" ? "no order information is added" : "its suggested edit is all zeros"}. The rest of the trained model stays the same.`
+    ? `This step is removed, so ${id == "norm" ? "the rows pass through unchanged" : id == "residual" ? "the edit replaces the row instead of being added to it" : id == "position" ? "no order information is added" : "its output is all zeros"}. The rest of the trained model stays the same.`
     : STEP_INTRO[id] +
       (steps[i - 1] && /^(n1a|attn)$/.test(s.k) && !/^n1a$/.test(steps[i - 1].k)
         ? ` The frame in the diagram is one decoder block. The real ${REAL_MODELS[state.base].n} ${state.base == "ink" ? "stores 24 of them and runs the middle 12 three times" : `stacks ${REAL_MODELS[state.base].L} of them`}; this toy has one.`
@@ -202,7 +202,7 @@ function drawStage(move) {
          )
          .join("")}</div><span>Same weights in every pass, new numbers.</span></div>`
      : ""
- }<p>${txt}</p>${deep ? `<details id="more" ${state.more ? "open" : ""}><summary>In more detail</summary><p>${deep}</p></details>` : ""}${s.off ? "" : analogyHtml(id)}${g ? `<div>${g}<p id="rd" style="margin-top:8px">${compareSteps ? changedText(s) : id == "embedding" ? "One row per word. Pink is above zero, blue is below, faint is near zero. Pick a word to follow it." : id == "output-head" ? `Only the row for “${sentenceWords()[state.row]}” is used to guess what follows it.` : `Pink is above zero, blue is below. Following “${sentenceWords()[state.row]}”; pick another word to follow it instead.`}</p></div>` : ""}<div class="how" id="how"></div>
+ }<p>${txt}</p>${deep ? `<details id="more" ${state.more ? "open" : ""}><summary>In more detail</summary><p>${deep}</p></details>` : ""}${s.off ? "" : analogyHtml(id)}${g ? `<div>${g}<p id="rd" style="margin-top:8px">${id == "attention" || id == "feed-forward" ? `The ${state.place == "sand" ? "Add step below" : "next step"} adds this output to the row. ` : ""}${compareSteps ? changedText(s) : id == "embedding" ? "One row per word. Pink is above zero, blue is below, faint is near zero. Pick a word to follow it." : id == "output-head" ? `Only the row for “${sentenceWords()[state.row]}” is used to guess what follows it.` : `Pink is above zero, blue is below. Following “${sentenceWords()[state.row]}”; pick another word to follow it instead.`}</p></div>` : ""}<div class="how" id="how"></div>
  ${state.lvl == "code" ? `<p style="font-size:15px">In: ${shapeText(s, 0)}. Out: ${shapeText(s, 1)}.</p><pre><code>${escapeHtml(code)}</code></pre>` : ""}
  ${(s.k == "r2" ? (shownOptions = ["loop"]) : (shownOptions = STEP_OPTIONS[id])) ? `<div class="sw">${shownOptions.map((k) => `<div role="group" aria-label="${OPTION_GROUPS[k][0]}"><span>${OPTION_GROUPS[k][0]}</span>${OPTION_GROUPS[k][1].map((v) => `<button class="v" data-set="${k}" data-val="${v}" aria-pressed="${state[k] == v}">${OPTION_NAMES[v]}</button>`).join("")}<em>${OPTION_HINTS[state[k]]}</em></div>`).join("")}</div>` : ""}
  <div class="act">${canRemove(s.k) ? `<button class="ln" data-pull="${s.k}">${s.off ? "Put it back" : "Remove this step"}</button>` : ""}${(STEP_POPUPS[id] || []).map(([p, t]) => `<button class="ln" data-pop="${p}">${t}</button>`).join("")}<details><summary>${papers.length > 1 ? "Papers" : "Paper"}</summary><ul>${papers.map(paperLink).join("")}</ul></details></div></div>`;
@@ -641,7 +641,7 @@ const STEP_ANIMATIONS = {
       ],
       [
         "v",
-        "Now read the pages. The values are blended in those percentages, and all four heads’ results are joined into one edit.",
+        "Now read the pages. The values are blended in those percentages, and all four heads’ results are joined into one output.",
       ],
     ];
     const ix = (c) => steps.findIndex((q) => q[0] == c);
@@ -806,7 +806,7 @@ const STEP_ANIMATIONS = {
     const N = drawNetwork(panel, rowValues(step.a), weights.A, v, a, weights.C, b, nm);
     const g = addHtml(
       panel,
-      `<div class="nb"><span>12 neurons</span>${barsHtml(v, mx)}<span>after ${nm}</span>${barsHtml(a, mx, "var(--gate)")}<span>edit</span>${barsHtml(b, Math.max(1, ...b.map(Math.abs)))}</div>`,
+      `<div class="nb"><span>12 neurons</span>${barsHtml(v, mx)}<span>after ${nm}</span>${barsHtml(a, mx, "var(--gate)")}<span>output</span>${barsHtml(b, Math.max(1, ...b.map(Math.abs)))}</div>`,
     );
     const r = [...g.children];
     addPlayer(
@@ -814,7 +814,7 @@ const STEP_ANIMATIONS = {
       [
         `Spread the 8 numbers for “${me}” over 12 neurons. Each neuron adds them up with its own weights.`,
         `${nm} ${state.ffn == "relu" ? `sets every negative neuron to zero. ${off} of 12 are now zero.` : `shrinks the negative neurons to nearly nothing. ${off} of 12 now come out within 0.12 of zero.`}`,
-        "Mix the 12 neurons back down to 8 numbers. Neurons at zero add nothing. That is the edit.",
+        "Mix the 12 neurons back down to 8 numbers. Neurons at zero add nothing. That is the output.",
       ],
       (k) => {
         L(k);
@@ -975,7 +975,7 @@ const STEP_ANIMATIONS = {
   },
 };
 
-/* the MLP as a network, drawn with the real weights: x -> v -> after the activation -> edit. Returns a function that shows it up to a phase */
+/* the MLP as a network, drawn with the real weights: x -> v -> after the activation -> output. Returns a function that shows it up to a phase */
 function drawNetwork(p, x, A, v, a, C, b, nm) {
   const n = v.length;
   const pos = (c, i) => 240 + (i - (c - 1) / 2) * (c > 8 ? 26 : 36);
@@ -1152,7 +1152,7 @@ function animateGlu(h, v, g, a, m, b, me, x) {
       {
         f: cl,
       },
-    )}<span>edit</span>${barsHtml(b, Math.max(1, ...b.map(Math.abs)))}</div>`,
+    )}<span>output</span>${barsHtml(b, Math.max(1, ...b.map(Math.abs)))}</div>`,
   );
   const r = [...q.children];
   const gb = [...q.querySelectorAll(".gt b")];
@@ -1167,7 +1167,7 @@ function animateGlu(h, v, g, a, m, b, me, x) {
       `Turn the 8 numbers for “${me}” into 12 values it might pass on.`,
       `From the same row, make 12 gates. The taller the green bar, the more gets through. ${S1} of 12 are nearly shut.`,
       `Multiply each value by the gate below it. ${ex}`,
-      "Mix what got through back down to 8 numbers. That is the edit.",
+      "Mix what got through back down to 8 numbers. That is the output.",
     ],
     (k) => {
       L(k);
@@ -1193,7 +1193,7 @@ function animateExperts(h, s, me) {
   const bz = [1, 2, 3, 4].filter((e) => cnt[e - 1] == Math.max(...cnt));
   const il = [1, 2, 3, 4].filter((e) => !cnt[e - 1]);
   const E = equation(h, [
-    ["edit ="],
+    ["output ="],
     [formatPercent(p[e1]), [2, 3], "router"],
     ["× E" + (e1 + 1) + "(x)", [3], "its advice"],
     ["+"],
@@ -1223,7 +1223,7 @@ function animateExperts(h, s, me) {
       `Four experts, each a complete small feed-forward network with ${OPTION_NAMES[state.ffn]} inside. Sending every word through all of them would cost four times the work.`,
       `“${me}” goes to the router, which scores how well each expert suits it.`,
       `Only the best two are used: expert ${e1 + 1} and expert ${e2 + 1}. The percentages say how much each one’s advice will count.`,
-      `Both experts suggest an edit. Expert ${e1 + 1}’s counts for ${formatPercent(p[e1])}, expert ${e2 + 1}’s for ${formatPercent(p[e2])}. Added together, that is the edit for “${me}”.`,
+      `Both experts give an answer. Expert ${e1 + 1}’s counts for ${formatPercent(p[e1])}, expert ${e2 + 1}’s for ${formatPercent(p[e2])}. Added together, that is the output for “${me}”.`,
       `All six words at once. Each used two experts, so half the work of using all four. ${bz.length == 4 ? "The load was even" : bz.length > 1 ? `Experts ${bz.join(" and ")} were the busiest` : `Expert ${bz[0]} was the busiest`}${il.length ? `, and expert${il.length > 1 ? "s" : ""} ${il.join(" and ")} had nothing to do` : ""}. Real models are trained to spread the load.`,
     ],
     (k) => {
@@ -1269,7 +1269,7 @@ function animateExperts(h, s, me) {
         )}<span>expert ${e2 + 1}</span>${barsHtml(
           rowValues(s.ex[e2]).map((v) => v * p[e2]),
           big,
-        )}<span>edit</span>${barsHtml(rowValues(s.b), big)}</div>`;
+        )}<span>output</span>${barsHtml(rowValues(s.b), big)}</div>`;
       }
     },
     3000,

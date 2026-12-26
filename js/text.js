@@ -12,9 +12,9 @@ const STEP_INTRO = {
   attention:
     "This is the only step here where words can look at each other. It is called self-attention because they look within their own sentence. A causal mask hides everything ahead, so each word looks back, finds the earlier words that matter to it, and copies some of their information into its own row.",
   residual:
-    "The steps before this only suggest an edit. Here that edit is added to the row we already had, so the row is updated, not replaced.",
+    "The output of the last step is an edit. Here it is added to the row we already had, so the row is updated, not replaced.",
   "feed-forward":
-    "Attention gathered information from other words. Here each word works on its own and makes sense of what it gathered. It does this with the classic kind of neural network, the MLP (multilayer perceptron). The result is another small edit to its row.",
+    "Attention gathered information from other words. Here each word works on its own and makes sense of what it gathered. It does this with the classic kind of neural network, the MLP (multilayer perceptron). The result is then added to its row.",
   "output-head":
     "This is the LM head (language model head). It compares a row with every word the model knows, and gives each word a score. The row of the last word decides what comes next.",
   softmax:
