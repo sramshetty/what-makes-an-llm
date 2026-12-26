@@ -2,7 +2,7 @@
 
 An interactive explainer that sends one short sentence through a tiny, working transformer. Swap its parts, remove steps, and see how the next word changes.
 
-No build step and no dependencies: open `index.html` in a browser.
+https://sramshetty.github.io/what-makes-an-llm/
 
 ## Cite
 
