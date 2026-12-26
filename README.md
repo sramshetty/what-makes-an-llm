@@ -7,8 +7,8 @@ No build step and no dependencies: open `index.html` in a browser.
 ## Cite
 
 ```bibtex
-@misc{ramshetty2026whatmakesanllm,
-  author = {Ramshetty, Shivaen},
+@misc{shivaen2026whatmakesanllm,
+  author = {{Shivaen R.}},
   title  = {{What makes an LLM?} An interactive explainer},
   year   = {2026},
   url    = {https://sramshetty.github.io/what-makes-an-llm/}
